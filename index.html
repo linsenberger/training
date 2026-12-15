@@ -819,7 +819,9 @@ function hzSheet(){
 function dayInfo(k){openSheet(dayBlock(k))}
 function dayBlock(k){
  const list=byDate().get(k)||[],d=days().get(k)||{},tk=todayKey(),pl=planFor(parseKey(k));
- let h='<h2>'+fmtDate(k)+'</h2><div class="g3"><div><div class="big">'+list.length+'</div><div class="sub">Einträge</div></div><div><div class="big" style="color:'+(d.sleep!=null?sleepColor(d.sleep):'inherit')+'">'+(d.sleep!=null?fmtN(d.sleep)+' h':'–')+'</div><div class="sub">Schlaf</div></div><div><div class="big">'+(d.weight!=null?fmtN(d.weight):'–')+'</div><div class="sub">kg Gewicht</div></div></div>';
+ let h='<h2>'+fmtDate(k)+'</h2><div class="g3"><div><div class="big">'+list.length+'</div><div class="sub">Einträge</div></div><div><div class="big" style="color:'+(d.sleep!=null?sleepColor(d.sleep):'inherit')+'">'+(d.sleep!=null?fmtN(d.sleep)+' h':'–')+'</div><div class="sub">Schlaf</div></div><div><div class="big">'+(d.weight!=null?fmtN(d.weight):'–')+'</div><div class="sub">Gewicht (kg)</div></div></div>';
+ const mins=list.reduce((a,w)=>a+(+w.minutes||0),0),vol=list.reduce((a,w)=>a+wVolume(w),0),sets=list.reduce((a,w)=>a+wSets(w),0);
+ h+='<div class="g3 mt"><div><div class="big">'+(mins?(mins>=60?Math.floor(mins/60)+':'+String(mins%60).padStart(2,'0')+' h':mins+' Min'):'–')+'</div><div class="sub">Trainingszeit</div></div><div><div class="big">'+(vol?fmtN(Math.round(vol)):'–')+'</div><div class="sub">kg bewegt</div></div><div><div class="big">'+(sets||'–')+'</div><div class="sub">Sätze</div></div></div>';
  if(pl.length)h+='<p class="sub mt">Geplant: '+pl.map(it=>esc(itemName(it))).join(', ')+'</p>';
  h+='<div class="list mt">'+(list.length?list.map(wRow).join(''):'<div class="empty">Kein Training an diesem Tag.</div>')+'</div>';
  h+='<div class="g2 mt"><button class="btn" data-a="goday" data-d="'+k+'">Im Kalender öffnen</button>'+(k<=tk?'<button class="btn pri" data-a="add-day" data-d="'+k+'">+ Eintrag</button>':'')+'</div>';
