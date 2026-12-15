@@ -116,6 +116,24 @@ label.f>span,.lbl{display:block;font-size:13px;color:var(--mute);margin-bottom:4
 .hz button:disabled{background:transparent!important;color:#3a404a}
 .hz .sum{font-size:11px;color:#c9ced6;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;line-height:1.1}
 .hz .sum i{font-style:normal;font-size:9px;color:var(--mute);font-weight:600}
+.wp{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:10px -6px 0}
+.wcol{background:var(--card2);border-radius:10px;padding:5px 2px 6px;min-height:112px;display:flex;flex-direction:column;gap:4px;border:2px solid transparent;transition:border-color .15s,background .15s;min-width:0;cursor:pointer}
+.wcol .dl{font-size:10px;color:var(--mute);text-align:center;font-weight:700}
+.wcol .dn{font-size:15px;font-weight:800;text-align:center;margin-bottom:2px}
+.wcol.today{border-color:#2d4466}
+.wcol.today .dn{color:var(--acc)}
+.wcol.past .dl,.wcol.past .dn{opacity:.5}
+.wp.picking .wcol.ok{border-color:#3d8bff66;background:#15223a}
+.wcol.hov{border-color:var(--acc)!important;background:#1b3352!important}
+.wc{display:block;font-size:9.5px;letter-spacing:-.3px;font-weight:800;border-radius:6px;padding:6px 0;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#0d1117;line-height:1.1}
+.wc.lt{color:#f3f5f8}
+.wc.pl{background:transparent;border:1.5px dashed}
+.wc.drag{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab;border-style:solid;background:#ffffff0d}
+.wc.miss{opacity:.65}
+.wc.pick{outline:2px solid #fff;outline-offset:1px;background:#ffffff1f}
+.wc.ghosted{opacity:.3}
+.wghost{position:fixed;z-index:120;pointer-events:none;transform:translate(-50%,-70%) scale(1.25);box-shadow:0 10px 24px rgba(0,0,0,.6);background:var(--card)!important}
+.wphint{display:flex;align-items:center;gap:8px;background:#15223a;border:1px solid #2d4466;border-radius:12px;padding:8px 10px;margin-top:10px;font-size:13px}
 .hzz{overflow-x:auto;position:relative;margin:12px -4px 4px;padding:4px 4px 8px;-webkit-overflow-scrolling:touch}
 .hzz .hm{position:relative;width:max-content}
 .hzz .hc{position:relative;width:34px;height:34px}
@@ -701,12 +719,7 @@ function vHeute(){
  h+='<div class="tiles"><div class="tile">'+IC.flame+'<b>'+st.ds+'</b><span>Tage am Stück</span></div>'+
   '<div class="tile"><b style="margin-top:22px">'+st.ws+'</b><span>Wochen-Streak<br>(ab '+st.goal+' Einträgen)</span></div>'+
   '<div class="tile"><svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="#262b33" stroke-width="7"/><circle cx="32" cy="32" r="26" fill="none" stroke="'+(pct>=1?'#22c55e':'#3d8bff')+'" stroke-width="7" stroke-linecap="round" stroke-dasharray="'+(C*pct).toFixed(1)+' '+C.toFixed(1)+'" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" fill="#f3f5f8" font-size="15" font-weight="800">'+st.cur+'/'+st.goal+'</text></svg><span>Diese Woche</span></div></div>';
- // week strip
- const mon=monday(now);
- h+='<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Diese Woche</h2><span class="sub">Rekord: '+st.best+' Tage</span></div><div class="week mt">';
- for(let i=0;i<7;i++){const d=addDays(mon,i),k=dkey(d);const list=bd.get(k)||[];const planned=k>=tk?openPlanned(d):[];
-  h+='<button class="'+(k===tk?'today':'')+'" data-a="goday" data-d="'+k+'"><span class="dl">'+DOW[i]+'</span><span class="dn">'+d.getDate()+'</span>'+dots(list,planned)+'</button>'}
- h+='</div><p class="sub" style="margin-top:10px">Volle Punkte: erledigt · Ringe: noch geplant</p></div>';
+ h+=weekPlanner(st);
  h+=heatmap('train')+heatmap('sleep');
  h+=checkin(tk,'Heute eintragen');
  // recent
@@ -742,6 +755,60 @@ function spPlanCard(){
  if(s)h+='<button class="btn full danger sm mt" data-a="sp-clear">Spond-Termine entfernen</button>';
  return h+'</div>';
 }
+/* Wochenplaner: Einheit antippen + Tag antippen, oder hinüberziehen */
+function weekPlanner(st){
+ const tk=todayKey(),off=S.wpOff||0,mon=addDays(monday(new Date()),7*off),bd=byDate(),pk=S.pick,minK=dkey(addDays(monday(new Date()),0));
+ let h='<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">'+(off?'Nächste Woche':'Diese Woche')+'</h2><div class="row" style="gap:6px"><span class="sub">Rekord: '+st.best+' Tage</span><button class="ib" data-a="wp-week" data-o="'+(off?0:1)+'" aria-label="'+(off?'Diese Woche zeigen':'Nächste Woche zeigen')+'">'+(off?IC.left:IC.right)+'</button></div></div>';
+ if(pk)h+='<div class="wphint"><span class="grow"><b>'+esc(itemName(pk))+'</b> verschieben: tippe auf den neuen Tag</span><button class="btn sm" data-a="wp-cancel">Abbrechen</button></div>';
+ h+='<div class="wp'+(pk?' picking':'')+'">';
+ for(let i=0;i<7;i++){const d=addDays(mon,i),k=dkey(d),list=bd.get(k)||[],past=k<tk;
+  const open=k>=minK?openPlanned(d):[];
+  let ch=list.map(w=>{const c=wColor(w);return '<span class="wc'+(lum(c)>.55?'':' lt')+'" style="background:'+esc(c)+'" title="'+esc(w.name)+' (erledigt)">'+esc(shortOf(w.tid))+'</span>'}).join('');
+  ch+=open.map(it=>{const c=esc(colorOf(it.t)),mov=!it.sp&&!ACT[it.t]&&tpl(it.t);const isPk=pk&&pk.d===k&&pk.t===it.t&&!!pk.light===!!it.light;
+   return '<span class="wc pl'+(mov?' drag':'')+(past?' miss':'')+(isPk?' pick':'')+'" style="border-color:'+c+';color:'+c+'"'+(mov?' data-chip="1" data-d="'+k+'" data-t="'+esc(it.t)+'" data-l="'+(it.light?1:0)+'"'+(it.mv?' data-mv="'+esc(it.mv)+'"':''):'')+' title="'+esc(itemName(it))+'">'+esc(shortOf(it.t))+(it.light?' L':'')+'</span>'}).join('');
+  h+='<div class="wcol'+(k===tk?' today':'')+(past?' past':'')+(pk&&!past&&k!==pk.d?' ok':'')+'" data-a="wp-day" data-d="'+k+'"><span class="dl">'+DOW[i]+'</span><span class="dn">'+d.getDate()+'</span>'+ch+'</div>'}
+ h+='</div><p class="sub" style="margin-top:10px">'+(pk?'Oder mit dem Pfeil oben zur nächsten Woche wechseln.':'<b style="color:var(--ink)">Verschieben:</b> Einheit antippen, dann den neuen Tag. Oder mit dem Finger rüberziehen.<br>Ausgefüllt = erledigt · Umrandet = geplant')+'</p></div>';
+ return h;
+}
+function moveItem(from,t,light,mvId,to){
+ const m=mvId?moves().find(x=>x.id===mvId):null,orig=m?m.from:from;
+ S.pick=null;
+ if(to===from){render(true);return false}
+ if(to<todayKey()){toast('Nur auf heute oder später verschieben');render(true);return false}
+ const lim=dkey(addDays(new Date(),-60));
+ const mv=moves().filter(x=>x.id!==mvId&&x.to>=lim);
+ if(to!==orig)mv.push({id:mvId||uid8(),t,light:!!light,from:orig,to});
+ S.cfg.moves=mv;
+ if(saveCfg()){render(true);toast(itemName({t,light})+' liegt jetzt am '+fmtDate(to))}
+ return true;
+}
+/* Ziehen mit dem Finger */
+let DRG=null;
+document.addEventListener('pointerdown',e=>{
+ const c=e.target.closest('.wc[data-chip]');if(!c)return;
+ DRG={c,x:e.clientX,y:e.clientY,on:false,g:null,hov:null,id:e.pointerId};
+});
+document.addEventListener('pointermove',e=>{
+ if(!DRG||e.pointerId!==DRG.id)return;
+ if(!DRG.on){if(Math.hypot(e.clientX-DRG.x,e.clientY-DRG.y)<8)return;DRG.on=true;
+  const g=DRG.c.cloneNode(true);g.classList.add('wghost');g.style.width=DRG.c.offsetWidth+'px';document.body.appendChild(g);DRG.g=g;DRG.c.classList.add('ghosted');
+  document.querySelector('.wp')?.classList.add('picking');try{DRG.c.setPointerCapture(e.pointerId)}catch(_){}}
+ e.preventDefault();
+ DRG.g.style.left=e.clientX+'px';DRG.g.style.top=e.clientY+'px';
+ const el=document.elementFromPoint(e.clientX,e.clientY),col=el&&el.closest('.wcol');
+ if(DRG.hov!==col){DRG.hov&&DRG.hov.classList.remove('hov');DRG.hov=col;col&&!col.classList.contains('past')&&col.classList.add('hov')}
+},{passive:false});
+function endDrag(e,cancel){
+ if(!DRG||(e&&e.pointerId!==DRG.id))return;const d=DRG;DRG=null;
+ if(!d.on){ // kurzer Tipp = auswählen
+  S.wpDragT=Date.now();const c=d.c.dataset;if(S.pick&&S.pick.d===c.d&&S.pick.t===c.t){S.pick=null}else S.pick={d:c.d,t:c.t,light:c.l==='1',mv:c.mv||null};
+  render(true);return}
+ S.wpDragT=Date.now();d.g&&d.g.remove();d.hov&&d.hov.classList.remove('hov');
+ const c=d.c.dataset;
+ if(!cancel&&d.hov&&!d.hov.classList.contains('past'))moveItem(c.d,c.t,c.l==='1',c.mv||null,d.hov.dataset.d);else{S.pick=null;render(true)}
+}
+document.addEventListener('pointerup',e=>endDrag(e,false));
+document.addEventListener('pointercancel',e=>endDrag(e,true));
 const OUT={S:['Sieg','#2fbf71'],U:['Unentschieden','#e9d54a'],N:['Niederlage','#ff5468']};
 function gameScore(w){
  let us=num(w.us),them=num(w.them);
@@ -771,7 +838,7 @@ const SLEEPL=[['#e5484d','unter 6 h'],['#f5a524','6–7 h'],['#e9d54a','7–8 h'
 function sleepColor(h){if(h==null)return '#20242c';if(h<6)return SLEEPL[0][0];if(h<7)return SLEEPL[1][0];if(h<8)return SLEEPL[2][0];if(h<=10)return SLEEPL[3][0];return SLEEPL[4][0]}
 function heatmap(type){
  const sleep=type==='sleep',N=16,bd=byDate(),dd=days(),tk=todayKey();const start=addDays(monday(new Date()),-7*(N-1));
- let h='<div class="card"><div class="row" style="justify-content:space-between;align-items:baseline"><h2 style="margin:0">'+(sleep?'Schlaf-Heatmap':'Trainings-Heatmap')+'</h2><span class="sub">Antippen zum Vergrößern</span></div><div class="hm mt" style="grid-template-columns:22px repeat('+N+',minmax(0,1fr))"><em></em>';
+ let h='<div class="card"><div class="row" style="justify-content:space-between;align-items:baseline"><h2 style="margin:0">'+(sleep?'Schlaf-Heatmap':'Trainings-Heatmap')+'</h2><span class="sub">Antippen</span></div><div class="hm mt" style="grid-template-columns:22px repeat('+N+',minmax(0,1fr))"><em></em>';
  let lastM=-1;
  for(let c=0;c<N;c++){const mm=addDays(start,7*c+6).getMonth();h+='<em>'+(mm!==lastM?MONS[mm]:'')+'</em>';lastM=mm}
  for(let r=0;r<7;r++){h+='<em>'+(r%2===0?DOW[r]:'')+'</em>';
@@ -1191,13 +1258,14 @@ const A={
  start:b=>startSession(b.dataset.t,b.dataset.l==='1',b.dataset.d||null),
  act:b=>actSheet(b.dataset.t,b.dataset.d||todayKey(),null,b.dataset.sp||null),
  'mv-open':b=>moveSheet(b.dataset.d,b.dataset.t,b.dataset.l==='1',b.dataset.mv||null),
- 'mv-to':b=>{
-  if(!MV)return;const to=b.dataset.d,lim=dkey(addDays(new Date(),-60));
-  let mv=moves().filter(m=>m.id!==MV.id&&m.to>=lim);
-  if(to!==MV.orig)mv.push({id:MV.id||uid8(),t:MV.t,light:MV.light,from:MV.orig,to});
-  S.cfg.moves=mv;const name=itemName({t:MV.t,light:MV.light});MV=null;
-  if(saveCfg()){closeSheet();render(true);toast(name+' liegt jetzt am '+fmtDate(to))}
+ 'mv-to':b=>{if(!MV)return;const m=MV;MV=null;closeSheet();moveItem(m.cur,m.t,m.light,m.id,b.dataset.d)},
+ 'wp-day':b=>{
+  if(Date.now()-(S.wpDragT||0)<500)return;
+  if(S.pick){if(b.classList.contains('past')){toast('Nur auf heute oder später verschieben');return}const p=S.pick;moveItem(p.d,p.t,p.light,p.mv,b.dataset.d);return}
+  dayInfo(b.dataset.d);
  },
+ 'wp-cancel':()=>{S.pick=null;render(true)},
+ 'wp-week':b=>{S.wpOff=+b.dataset.o;render(true)},
  'mode-auto':()=>{delete S.cfg.weekModes[dkey(monday(new Date()))];if(saveCfg())render(true)},
  'sp-paste':async()=>{
   let t='';try{if(navigator.clipboard&&navigator.clipboard.readText)t=await navigator.clipboard.readText()}catch(e){}
