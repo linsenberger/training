@@ -113,6 +113,8 @@ label.f>span,.lbl{display:block;font-size:13px;color:var(--mute);margin-bottom:4
 .resume{background:#13261b;border:1px solid #1f4d33;border-radius:var(--r);padding:12px 14px;margin:10px 0;display:flex;align-items:center;gap:10px}
 details summary{cursor:pointer;font-weight:700;list-style:none;min-height:28px}
 details summary::-webkit-details-marker{display:none}
+.steps{padding-left:20px;margin:8px 0}.steps li{margin:7px 0;line-height:1.45}.steps code{background:#262b33;border-radius:4px;padding:1px 5px;font-size:12px;word-break:break-all}
+.spx{width:100%;min-height:140px;font-size:12px}
 details ul{padding-left:18px;margin:8px 0 0;color:#c9ced6;font-size:15px}
 details li{margin:6px 0}
 /* calendar */
@@ -424,9 +426,94 @@ const tpl=id=>S.cfg.templates.find(t=>t.id===id);
 const nameOf=t=>ACT[t]?ACT[t].name:(tpl(t)?tpl(t).name:(t==='free'?'Freies Workout':'Workout'));
 const colorOf=t=>ACT[t]?ACT[t].color:(tpl(t)?tpl(t).color:'#94a3b8');
 const wColor=w=>w.color&&!ACT[w.tid]&&!tpl(w.tid)?w.color:colorOf(w.tid);
-const modeFor=mk=>S.cfg.weekModes[mk]||S.cfg.modeDefault;
-function planFor(date){const m=modeFor(dkey(monday(date)));return((S.cfg.sched[m]||{})['d'+wd(date)]||[]).filter(it=>ACT[it.t]||tpl(it.t))}
-const itemName=it=>nameOf(it.t)+(it.light?' (leicht)':'');
+/* Spond: Termine kommen per Kurzbefehl als Text (Titel|Start|Ende|Ort pro Zeile) */
+const spEv=()=>S.cfg.spond&&Array.isArray(S.cfg.spond.ev)?S.cfg.spond.ev:[];
+const spGet=id=>spEv().find(e=>e.id===id);
+const spCovers=k=>{const s=S.cfg.spond;return !!(s&&s.from&&k>=s.from&&k<=s.to)};
+const spDay=k=>spEv().filter(e=>e.date===k);
+function spMode(mk){
+ const s=S.cfg.spond;if(!s||!s.from)return null;
+ const m=parseKey(mk),ks=[0,1,2,3,4,5,6].map(i=>dkey(addDays(m,i)));
+ if(!ks.some(spCovers))return null;
+ const g=spEv().filter(e=>e.kind==='game'&&ks.includes(e.date));
+ if(g.some(e=>e.date===ks[5]))return 'sat';if(g.some(e=>e.date===ks[6]))return 'sun';
+ if(g.length)return null;
+ return ks.every(spCovers)?'none':null;
+}
+const spLabel=e=>e.kind==='game'?(e.opp?'Spiel gegen '+e.opp:(e.title||'Spiel')):(e.title||'Mannschaftstraining');
+const spInfo=e=>[e.time?e.time+(e.end?'–'+e.end:'')+' Uhr':'',e.loc||''].filter(Boolean).join(' · ');
+const MONN={jan:1,feb:2,'mär':3,mar:3,mae:3,apr:4,mai:5,may:5,jun:6,jul:7,aug:8,sep:9,okt:10,oct:10,nov:11,dez:12,dec:12};
+function mkDT(y,mo,d,h,mi){
+ if(y<100)y+=2000;const p=n=>String(n).padStart(2,'0');const date=y+'-'+p(mo)+'-'+p(d);
+ if(dkey(new Date(y,mo-1,d))!==date)return null;
+ if(h!=null&&(+h>23||+mi>59))return null;
+ return {date,time:h!=null?p(+h)+':'+p(+mi):''};
+}
+function parseDT(s){
+ s=String(s||'').trim();let m;
+ if((m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ,]+(\d{1,2}):(\d{2}))?/)))return mkDT(+m[1],+m[2],+m[3],m[4],m[5]);
+ if((m=s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})(?:\D+(\d{1,2})[:.](\d{2}))?/)))return mkDT(+m[3],+m[2],+m[1],m[4],m[5]);
+ if((m=s.match(/^(?:[A-Za-zÄÖÜäöü]+\.?,?\s+)?(\d{1,2})\.\s*([A-Za-zÄÖÜäöü]+)\.?\s+(\d{4})(?:\D+(\d{1,2})[:.](\d{2}))?/))){const mo=MONN[m[2].toLowerCase().slice(0,3)];if(mo)return mkDT(+m[3],mo,+m[1],m[4],m[5])}
+ return null;
+}
+function spKind(t){
+ if(/abgesagt|ausgefallen|fällt aus|faellt aus|cancel/i.test(t))return 'cancel';
+ if(/\bgegen\b|\bvs\.?(\s|$)|turnier|punktspiel|testspiel|heimspiel|auswärtsspiel|auswaertsspiel|freundschaftsspiel|pokal/i.test(t))return 'game';
+ if(/training|trainieren|athletik/i.test(t))return 'team';
+ if(/\bspiel\b|\bmatch\b/i.test(t))return 'game';
+ return 'other';
+}
+function spOpp(t){const m=t.match(/(?:\bgegen\b|\bvs\.?)\s*(.+)$/i);return m?m[1].replace(/\s*[(\[].*$/,'').replace(/\s+[-–]\s+(heim|auswärts|auswaerts).*$/i,'').trim().slice(0,40):''}
+const hid=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return 'sp'+(h>>>0).toString(36)};
+function parseSpond(text){
+ const lo=dkey(addDays(new Date(),-150)),hi=dkey(addDays(new Date(),180));
+ const ok=new Map();let from=null,to=null,other=0,cancel=0,bad=0;
+ for(const raw of String(text||'').replace(/\r/g,'').split('\n')){
+  const ln=raw.trim();if(!ln)continue;
+  const parts=ln.split(/\s*[|\t]\s*/);let si=-1,st=null;
+  for(let i=1;i<parts.length;i++){st=parseDT(parts[i]);if(st){si=i;break}}
+  if(si<1){bad++;continue}
+  if(st.date<lo||st.date>hi)continue;
+  if(!from||st.date<from)from=st.date;if(!to||st.date>to)to=st.date;
+  const title=parts.slice(0,si).join(' ').trim();let rest=parts.slice(si+1),en=null;
+  if(rest.length){en=parseDT(rest[0])||(/^\d{1,2}:\d{2}$/.test(rest[0])?{date:st.date,time:rest[0].padStart(5,'0')}:null);if(en)rest=rest.slice(1)}
+  const kind=spKind(title);if(kind==='cancel'){cancel++;continue}if(kind==='other'){other++;continue}
+  let min=null;if(en&&en.date===st.date&&st.time&&en.time){const d=(+en.time.slice(0,2)*60+ +en.time.slice(3))-(+st.time.slice(0,2)*60+ +st.time.slice(3));if(d>0&&d<600)min=d}
+  const id=hid(st.date+'|'+st.time+'|'+title);
+  ok.set(id,{id,date:st.date,time:st.time,end:en&&en.date===st.date?en.time:'',min,title:title.slice(0,60),kind,opp:kind==='game'?spOpp(title):'',venue:/\bheim/i.test(title)?'heim':/auswärts|auswaerts/i.test(title)?'auswaerts':'',loc:rest.join(', ').trim().slice(0,60)});
+ }
+ return {ok:[...ok.values()],from,to,other,cancel,bad};
+}
+function spImport(text){
+ const r=parseSpond(text);
+ if(!r.from){toast('Keine Termine erkannt. Bitte Kurzbefehl prüfen.');return false}
+ if(!r.ok.length){toast('Termine gefunden, aber keine Trainings oder Spiele. Heißen sie „Training“ bzw. „Spiel gegen …“?');return false}
+ const old=S.cfg.spond||{},lim=dkey(addDays(new Date(),-150));
+ const keep=(old.ev||[]).filter(e=>(e.date<r.from||e.date>r.to)&&e.date>=lim);
+ const ev=keep.concat(r.ok).sort((a,b)=>(a.date+a.time)<(b.date+b.time)?-1:1);
+ const from=[r.from,old.from&&old.from>=lim?old.from:null].filter(Boolean).sort()[0];
+ const to=[r.to,old.to||null].filter(Boolean).sort().pop();
+ const skip=(old.skip||[]).filter(id=>ev.some(e=>e.id===id));
+ S.cfg.spond={at:Date.now(),from,to,ev,skip};
+ if(!saveCfg())return false;
+ const g=r.ok.filter(e=>e.kind==='game').length,t=r.ok.length-g;
+ closeSheet();render(true);toast(g+(g===1?' Spiel und ':' Spiele und ')+t+(t===1?' Training':' Trainings')+' übernommen'+(r.other?' · '+r.other+(r.other===1?' anderer Termin ignoriert':' andere Termine ignoriert'):''));
+ return true;
+}
+function spPending(){
+ const s=S.cfg.spond;if(!s)return [];
+ const skip=new Set(s.skip||[]),now=new Date(),tk=dkey(now),hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+ const lim=dkey(addDays(now,-28)),bd=byDate();
+ return spEv().filter(e=>e.date>=lim&&(e.date<tk||(e.date===tk&&(e.end||e.time||'99')<=hm))&&!skip.has(e.id)&&!(bd.get(e.date)||[]).some(w=>w.spond===e.id||w.tid===e.kind));
+}
+const modeFor=mk=>S.cfg.weekModes[mk]||spMode(mk)||S.cfg.modeDefault;
+function planFor(date){
+ const k=dkey(date),m=modeFor(dkey(monday(date)));
+ let items=((S.cfg.sched[m]||{})['d'+wd(date)]||[]).filter(it=>ACT[it.t]||tpl(it.t));
+ if(spCovers(k))items=spDay(k).map(e=>({t:e.kind,sp:e.id})).concat(items.filter(it=>!ACT[it.t]));
+ return items;
+}
+const itemName=it=>{if(it.sp){const e=spGet(it.sp);if(e)return spLabel(e)}return nameOf(it.t)+(it.light?' (leicht)':'')};
 const fields=k=>k==='kg'?['kg','reps']:k==='reps'?['reps']:['sec'];
 const parseDur=s=>{const m=String(s||'').match(/\d+/);return m?+m[0]:60};
 function tgt(e,n){
@@ -532,21 +619,26 @@ function vHeute(){
  const bd=byDate(),todays=bd.get(tk)||[],plan=planFor(now),st=streaks();
  let h=head('Heute',fmtDate(tk))+resumeBox()+hints();
  h+='<div class="seg" role="group" aria-label="Spieltag diese Woche">'+MODES.map(([m,l])=>'<button class="'+(m===mode?'on':'')+'" data-a="mode" data-m="'+m+'">'+l+'</button>').join('')+'</div>';
+ const spm=spMode(mk);
+ if(spm&&!S.cfg.weekModes[mk])h+='<p class="sub" style="margin:-4px 2px 8px">Spieltag aus Spond erkannt</p>';
+ else if(spm&&S.cfg.weekModes[mk]!==spm)h+='<p class="sub" style="margin:-4px 2px 8px">Von Hand gewählt. <button class="btn sm" data-a="mode-auto" style="margin-left:6px">Spond-Erkennung nutzen</button></p>';
  // hero
  h+='<div class="card hero"><h2>Heute geplant</h2>';
  if(!plan.length)h+='<p class="sub">Kein Training geplant. Erholung zählt genauso.</p>';
  for(const it of plan){
   const done=todays.find(w=>w.tid===it.t);const t=tpl(it.t);
-  const info=ACT[it.t]?(done&&it.t==='game'?gameLine(done):''):(t?(t.dur?t.dur+' · ':'')+t.ex.filter(e=>!(it.light&&e.skipLight)).length+' Übungen':'');
+  const spe=it.sp?spGet(it.sp):null;
+  const info=ACT[it.t]?(done&&it.t==='game'?gameLine(done):spe?spInfo(spe):''):(t?(t.dur?t.dur+' · ':'')+t.ex.filter(e=>!(it.light&&e.skipLight)).length+' Übungen':'');
   let act;
   if(done)act='<button class="done-tag" data-a="wopen" data-id="'+esc(done.id)+'">'+IC.check+'Erledigt</button>';
-  else if(ACT[it.t])act='<button class="btn sm" data-a="act" data-t="'+it.t+'" data-d="'+tk+'">Eintragen</button>';
+  else if(ACT[it.t])act='<button class="btn sm" data-a="act" data-t="'+it.t+'" data-d="'+tk+'"'+(it.sp?' data-sp="'+esc(it.sp)+'"':'')+'>Eintragen</button>';
   else act='<button class="btn pri sm" data-a="start" data-t="'+esc(it.t)+'" data-l="'+(it.light?1:0)+'">Starten</button>';
   h+='<div class="item"><i class="bar" style="background:'+esc(colorOf(it.t))+'"></i><div class="grow"><div class="nm">'+esc(itemName(it))+'</div>'+(info?'<div class="sub">'+esc(info)+'</div>':'')+(it.light?'<div class="sub">Ein Satz weniger, ohne Box Jumps</div>':'')+'</div>'+act+'</div>';
  }
  const extra=todays.filter(w=>!plan.some(it=>it.t===w.tid));
  for(const w of extra)h+='<div class="item"><i class="bar" style="background:'+esc(wColor(w))+'"></i><div class="grow"><div class="nm">'+esc(w.name)+'</div><div class="sub">'+esc(w.tid==='game'&&gameLine(w)?gameLine(w):'Zusätzlich')+'</div></div><button class="done-tag" data-a="wopen" data-id="'+esc(w.id)+'">'+IC.check+'Erledigt</button></div>';
  h+='<div class="g2 mt"><button class="btn" data-a="start" data-t="free">Freies Workout</button><button class="btn" data-a="add-day" data-d="'+tk+'">Etwas eintragen</button></div></div>';
+ h+=spCard();
  // streaks
  const pct=Math.min(1,st.cur/st.goal),C=2*Math.PI*26;
  h+='<div class="tiles"><div class="tile">'+IC.flame+'<b>'+st.ds+'</b><span>Tage am Stück</span></div>'+
@@ -565,6 +657,36 @@ function vHeute(){
  h+='<div class="card"><h2>Letzte Einträge</h2><div class="list">'+(ws.length?ws.map(wRow).join(''):'<div class="empty">Noch nichts eingetragen. Starte dein erstes Workout oben.</div>')+'</div></div>';
  h+='<details class="card"><summary>Grundregeln & Warnsignale aus deinem Plan</summary><ul>'+RULES.map(r=>'<li>'+esc(r)+'</li>').join('')+'</ul></details>';
  return h;
+}
+function spCard(){
+ const s=S.cfg.spond;if(!s)return '';let h='';
+ if(Date.now()-(s.at||0)>3*864e5)h+='<div class="resume" style="background:#16203a;border-color:#2a3d6b"><div class="grow"><b>Spond-Termine aktualisieren</b><div class="sub">Zuletzt vor '+Math.floor((Date.now()-(s.at||0))/864e5)+' Tagen. Kurzbefehl ausführen, dann hier einfügen.</div></div><button class="btn sm" data-a="sp-paste">Einfügen</button></div>';
+ const p=spPending();if(!p.length)return h;
+ h+='<div class="card"><div class="row" style="justify-content:space-between;align-items:baseline"><h2 style="margin:0">Aus Spond nachtragen</h2><span class="sub">'+p.length+' offen</span></div>';
+ for(const e of p.slice(-8).reverse())h+='<div class="item"><i class="bar" style="background:'+esc(colorOf(e.kind))+'"></i><div class="grow"><div class="nm">'+esc(spLabel(e))+'</div><div class="sub">'+esc(fmtShort(e.date)+(e.time?' · '+e.time+' Uhr':''))+'</div></div><button class="ib" data-a="sp-skip" data-id="'+esc(e.id)+'" aria-label="War nicht dabei">'+IC.x+'</button><button class="btn sm" data-a="act" data-t="'+e.kind+'" data-d="'+e.date+'" data-sp="'+esc(e.id)+'">Eintragen</button></div>';
+ const tr=p.filter(e=>e.kind==='team');
+ if(tr.length>1)h+='<button class="btn full mt" data-a="sp-allteam">Alle '+tr.length+' Trainings als erledigt eintragen</button>';
+ return h+'<p class="sub mt">× heißt: war nicht dabei. Bei Spielen trägst du Ergebnis und Tore ein.</p></div>';
+}
+function spPlanCard(){
+ const s=S.cfg.spond;
+ let h='<div class="card"><h2>Spond</h2>';
+ if(s&&s.ev)h+='<p class="sub">'+s.ev.filter(e=>e.kind==='game').length+' Spiele und '+s.ev.filter(e=>e.kind==='team').length+' Trainings vom '+fmtShort(s.from)+' bis '+fmtShort(s.to)+'<br>Aktualisiert: '+fmtDate(dkey(new Date(s.at)))+'</p>';
+ else h+='<p class="sub">Hol dir Trainings und Spiele aus Spond. Die App plant sie am richtigen Tag ein, erkennt, ob das Spiel am Samstag oder Sonntag ist, und bietet vergangene Termine zum Eintragen an. Es wird kein Passwort gebraucht, alles bleibt auf deinem Handy.</p>';
+ h+='<button class="btn full pri" data-a="sp-paste">Aus Zwischenablage einfügen</button><button class="btn full sm" data-a="sp-text">Text von Hand einfügen</button>';
+ h+='<details class="mt"><summary>Kurzbefehl einrichten (einmalig, ca. 5 Min) ›</summary><ol class="steps">'+
+  '<li>Spond muss deine Termine in die iPhone-Kalender-App übertragen (Kalender-Synchronisierung in den Spond-Einstellungen).</li>'+
+  '<li>App <b>Kurzbefehle</b> öffnen → <b>+</b> → oben den Namen <b>Spond → Training</b> eingeben.</li>'+
+  '<li>Aktion <b>Datum anpassen</b> hinzufügen: <b>60 Tage subtrahieren</b> von <b>Aktuelles Datum</b>.</li>'+
+  '<li>Aktion <b>Kalenderereignisse suchen</b> hinzufügen. Filter: <b>Kalender ist</b> dein Spond-Kalender. Zweiter Filter: <b>Startdatum ist nach</b> → Variable <b>Angepasstes Datum</b>. Sortieren nach <b>Startdatum</b>, <b>Älteste zuerst</b>. Limit aus.</li>'+
+  '<li>Aktion <b>Wiederholen mit jedem Objekt</b> hinzufügen (Eingabe: Kalenderereignisse).</li>'+
+  '<li>Innerhalb der Wiederholung: Aktion <b>Text</b>. Schreibe viermal die Variable <b>Wiederholungsobjekt</b>, getrennt durch einen senkrechten Strich: <code>Wiederholungsobjekt|Wiederholungsobjekt|Wiederholungsobjekt|Wiederholungsobjekt</code>. Tippe dann jede Variable an und wähle der Reihe nach <b>Titel</b>, <b>Startdatum</b>, <b>Enddatum</b>, <b>Ort</b>.</li>'+
+  '<li>Nach <b>Ende</b>: Aktion <b>Text kombinieren</b> mit <b>Wiederholungsergebnisse</b>, Trennzeichen <b>Neue Zeile</b>.</li>'+
+  '<li>Aktion <b>In Zwischenablage kopieren</b> hinzufügen (Kombinierter Text). Fertig.</li>'+
+  '<li>Benutzen: Kurzbefehl antippen (beim ersten Mal Kalenderzugriff erlauben), dann diese App öffnen und <b>Einfügen</b> tippen. iOS fragt einmal, ob eingesetzt werden darf.</li>'+
+  '</ol><p class="sub">Tipp: Lang auf den Kurzbefehl drücken → <b>Zum Home-Bildschirm</b>. Dann reicht ein Tipp.</p></details>';
+ if(s)h+='<button class="btn full danger sm mt" data-a="sp-clear">Spond-Termine entfernen</button>';
+ return h+'</div>';
 }
 const OUT={S:['Sieg','#2fbf71'],U:['Unentschieden','#e9d54a'],N:['Niederlage','#ff5468']};
 function gameScore(w){
@@ -771,6 +893,7 @@ function vPlan(){
  for(let i=0;i<7;i++){const items=(S.cfg.sched[pm]['d'+i]||[]).filter(it=>ACT[it.t]||tpl(it.t));
   h+='<div class="drow"><span class="dlab">'+DOW[i]+'</span><div class="grow">'+(items.length?items.map(it=>'<span class="pill"><i class="dot" style="background:'+esc(colorOf(it.t))+'"></i>'+esc(itemName(it))+'</span>').join(''):'<span class="sub">Frei</span>')+'</div><button class="btn sm" data-a="day-edit" data-m="'+pm+'" data-d="'+i+'">Ändern</button></div>'}
  h+='</div><p class="sub mt">Welche Woche gerade gilt, stellst du auf „Heute“ oben um. Standard für neue Wochen:</p><div class="seg">'+MODES.map(([m,l])=>'<button class="'+(m===S.cfg.modeDefault?'on':'')+'" data-a="defmode" data-m="'+m+'">'+l+'</button>').join('')+'</div></div>';
+ h+=spPlanCard();
  h+='<h2 class="mt">Einheiten</h2>';
  for(const t of S.cfg.templates){
   h+='<div class="card"><div class="tcard" style="border-color:'+esc(t.color)+'"><div class="row"><h3 class="grow">'+esc(t.name)+'</h3><span class="sub">'+esc(t.dur||'')+'</span></div><div class="sub">'+(t.ex.length?t.ex.map(e=>esc(e.name)+' '+esc(tgt(e))).join(' · '):'Keine Übungen')+'</div><div class="g2"><button class="btn sm" data-a="ed-open" data-t="'+esc(t.id)+'">Bearbeiten</button><button class="btn pri sm" data-a="start" data-t="'+esc(t.id)+'" data-l="0">Starten</button></div></div></div>';
@@ -914,8 +1037,8 @@ function wSheet(id){
  h+='<div class="row mt"><button class="btn grow danger" data-a="w-del" data-id="'+esc(w.id)+'">Löschen</button><button class="btn grow pri" data-a="w-edit" data-id="'+esc(w.id)+'">Bearbeiten</button></div>';
  openSheet(h);
 }
-function actSheet(t,date,ex){
- const a=ACT[t],w=ex||{};
+function actSheet(t,date,ex,sp){
+ const a=ACT[t],se=!ex&&sp?spGet(sp):null,w=ex||(se?{opp:se.opp,venue:se.venue,minutes:se.min||undefined}:{});
  let h='<h2>'+(ex?a.name+' bearbeiten':a.name+' eintragen')+'</h2><div class="g2"><label class="f"><span>Datum</span><input type="date" id="aDate" value="'+esc(w.date||date)+'" max="'+todayKey()+'"></label><label class="f"><span>Dauer (Min)</span><input id="aMin" inputmode="numeric" value="'+esc(w.minutes!=null?w.minutes:a.min)+'"></label></div>';
  if(t==='game'){
   const s=gameScore(w)||{};const v=x=>esc(x!=null&&x!==''?x:'');
@@ -924,7 +1047,7 @@ function actSheet(t,date,ex){
   h+='<div class="g3"><label class="f"><span>Meine Tore</span><input id="aGoals" inputmode="numeric" value="'+v(w.goals)+'"></label><label class="f"><span>Assists</span><input id="aAst" inputmode="numeric" value="'+v(w.assists)+'"></label><label class="f"><span>Würfe</span><input id="aShots" inputmode="numeric" placeholder="optional" value="'+v(w.shots)+'"></label></div>';
  }
  h+='<label class="f"><span>Notiz</span><textarea id="aNote" placeholder="Wie lief es?">'+esc(w.note||'')+'</textarea></label>';
- h+='<div class="row mt">'+(ex?'<button class="btn grow danger" data-a="w-del" data-id="'+esc(w.id)+'">Löschen</button>':'<button class="btn grow" data-a="sheet-close">Abbrechen</button>')+'<button class="btn pri grow" data-a="act-save" data-t="'+t+'" data-id="'+esc(w.id||'')+'">Speichern</button></div>';
+ h+='<div class="row mt">'+(ex?'<button class="btn grow danger" data-a="w-del" data-id="'+esc(w.id)+'">Löschen</button>':'<button class="btn grow" data-a="sheet-close">Abbrechen</button>')+'<button class="btn pri grow" data-a="act-save" data-t="'+t+'" data-id="'+esc(w.id||'')+'" data-sp="'+esc(se?se.id:(w.spond||''))+'">Speichern</button></div>';
  openSheet(h);
 }
 function addDaySheet(k){
@@ -978,7 +1101,24 @@ const A={
  defmode:b=>{S.cfg.modeDefault=b.dataset.m;if(saveCfg())render(true)},
  pmode:b=>{S.planMode=b.dataset.m;render(true)},
  start:b=>startSession(b.dataset.t,b.dataset.l==='1',b.dataset.d||null),
- act:b=>actSheet(b.dataset.t,b.dataset.d||todayKey(),null),
+ act:b=>actSheet(b.dataset.t,b.dataset.d||todayKey(),null,b.dataset.sp||null),
+ 'mode-auto':()=>{delete S.cfg.weekModes[dkey(monday(new Date()))];if(saveCfg())render(true)},
+ 'sp-paste':async()=>{
+  let t='';try{if(navigator.clipboard&&navigator.clipboard.readText)t=await navigator.clipboard.readText()}catch(e){}
+  if(!t||!t.trim()){A['sp-text']();toast('Zwischenablage leer oder nicht lesbar. Füge den Text hier ein.');return}
+  if(!spImport(t)&&$('#sheetWrap').hidden)A['sp-text'](t);
+ },
+ 'sp-text':pre=>{openSheet('<h2>Spond-Termine einfügen</h2><p class="sub">Eine Zeile pro Termin: Titel|Start|Ende|Ort. Das erzeugt der Kurzbefehl automatisch.</p><textarea id="spTxt" class="spx" placeholder="Training|2026-12-15T18:00|2026-12-15T19:30|Sporthalle">'+esc(typeof pre==='string'?pre:'')+'</textarea><div class="row mt"><button class="btn grow" data-a="sheet-close">Abbrechen</button><button class="btn pri grow" data-a="sp-apply">Übernehmen</button></div>')},
+ 'sp-apply':()=>{spImport($('#spTxt').value)},
+ 'sp-skip':b=>{const s=S.cfg.spond;if(!s)return;s.skip=[...new Set([...(s.skip||[]),b.dataset.id])];if(saveCfg())render(true)},
+ 'sp-allteam':async()=>{
+  const tr=spPending().filter(e=>e.kind==='team');if(!tr.length)return;
+  if(!await ask(tr.length+' Mannschaftstrainings als erledigt eintragen?','Eintragen'))return;
+  for(const e of tr){const id=uid8();const st=parseKey(e.date).getTime()+(e.time?(+e.time.slice(0,2))*36e5+(+e.time.slice(3))*6e4:18*36e5);
+   put('workouts',id,{id,tid:'team',name:ACT.team.name,date:e.date,start:st,minutes:e.min||ACT.team.min,note:'',spond:e.id,v:1})}
+  render(true);toast(tr.length+' Trainings eingetragen');
+ },
+ 'sp-clear':async()=>{if(!await ask('Alle Spond-Termine aus der App entfernen? Deine eingetragenen Workouts und Spiele bleiben.','Entfernen',true))return;delete S.cfg.spond;if(saveCfg())render(true)},
  'act-save':b=>{
   const t=b.dataset.t,id=b.dataset.id||uid8();const old=all('workouts').get(id)||{};
   let date=$('#aDate').value||todayKey();if(date>todayKey())date=todayKey();
@@ -990,6 +1130,7 @@ const A={
    w.opp=$('#aOpp').value.trim();w.venue=$('#aVenue').value;
    w.result=w.us!=null&&w.them!=null?w.us+':'+w.them:'';
   }
+  if(b.dataset.sp)w.spond=b.dataset.sp;
   put('workouts',id,w);closeSheet();render(true);
   const gs=t==='game'?gameScore(w):null;toast(gs?(gs.o==='S'?'Sieg gespeichert!':gs.o==='U'?'Unentschieden gespeichert':'Niederlage gespeichert – nächstes Mal!'):ACT[t].name+' gespeichert');
  },
