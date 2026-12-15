@@ -266,7 +266,46 @@ tr.done .chk{background:var(--ok);color:#03170b}
 .wsets{font-size:14px;color:#c9ced6;margin:4px 0 0;font-variant-numeric:tabular-nums}
 .wsets span{display:inline-block;background:var(--card2);border-radius:8px;padding:3px 8px;margin:3px 4px 0 0}
 .wsets span.w{color:var(--warn)}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* ---------- Bewegung ---------- */
+:root{--ease-out:cubic-bezier(0.23,1,0.32,1);--ease-drawer:cubic-bezier(0.32,0.72,0,1)}
+/* Bottom-Sheet: gleitet von unten rein und wieder raus */
+#sheetWrap .scrim{opacity:0;transition:opacity 400ms var(--ease-drawer)}
+#sheet{transform:translateY(100%);transition:transform 400ms var(--ease-drawer)}
+#sheetWrap.open .scrim{opacity:1}
+#sheetWrap.open #sheet{transform:none}
+#sheetWrap.closing{pointer-events:none}
+#sheetWrap.closing .scrim{transition-duration:250ms}
+#sheetWrap.closing #sheet{transition-duration:250ms}
+/* Toast: Transition statt Keyframes, damit schnelle Wiederholung sauber bleibt */
+#toast{opacity:0;visibility:hidden;transform:translate(-50%,-12px);transition:opacity 200ms var(--ease-out),transform 200ms var(--ease-out),visibility 0s linear 200ms}
+#toast.show{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity 200ms var(--ease-out),transform 200ms var(--ease-out),visibility 0s}
+/* Bestätigungsdialog */
+#dlg:not([hidden]){animation:fadeIn 200ms var(--ease-out)}
+#dlg:not([hidden]) .dbox{animation:popIn 200ms var(--ease-out)}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes popIn{from{opacity:0;transform:scale(.96)}}
+/* Druck-Feedback (Touch: :active, kein Hover) */
+.btn,.ib,.chk,.li,.seg button,.wc,.sw,.wadd,.pad button,.hm .hc,.wcol{transition-property:transform,border-color,background-color;transition-duration:120ms,150ms,150ms;transition-timing-function:var(--ease-out)}
+.btn:active,.ib:active,.chk:active,.li:active,.seg button:active,.sw:active,.wadd:active{transform:scale(.97)}
+.wc.drag:active{transform:scale(.95)}
+.pad button:active{transform:scale(.94)}
+/* Pausenbalken: transform statt width */
+#restBar{width:100%;transform:scaleX(0);transform-origin:left;transition:transform 250ms linear}
+/* Erfolg (nur bei neuem Rekord) */
+.cel{position:fixed;inset:0;z-index:120;display:grid;place-items:center;pointer-events:none}
+.cb{background:rgba(21,24,29,.96);border:1px solid var(--line);border-radius:22px;padding:22px 28px;display:flex;flex-direction:column;align-items:center;gap:4px;box-shadow:0 18px 50px rgba(0,0,0,.55);text-align:center;max-width:80vw}
+.cb .ci{font-size:44px;line-height:1.1}
+.cb b{font-size:18px}
+.cb span{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){
+ #sheet{transform:none;opacity:0;transition:opacity 200ms ease}
+ #sheetWrap.open #sheet{opacity:1}
+ #toast,#toast.show{transform:translate(-50%,0)}
+ #dlg:not([hidden]) .dbox{animation-name:fadeIn}
+ .btn:active,.ib:active,.chk:active,.li:active,.seg button:active,.sw:active,.wadd:active,.wc.drag:active,.pad button:active,.hm .hc:active{transform:none}
+ .shake{animation:none}
+ #restBar{transition:none}
+}
 </style>
 </head>
 <body>
@@ -290,7 +329,7 @@ tr.done .chk{background:var(--ok);color:#03170b}
 </div>
 <div id="sheetWrap" hidden><div class="scrim" data-a="sheet-close"></div><div id="sheet" role="dialog" aria-modal="true"></div></div>
 <div id="dlg" hidden></div>
-<div id="toast" hidden role="status"></div>
+<div id="toast" role="status"></div>
 <div id="lock" hidden></div>
 <input type="file" id="bkFile" accept="application/json,.json,.txt" hidden>
 <script>
@@ -668,10 +707,33 @@ const better=(kind,a,b)=>b==null?true:kind==='sprint'?a<b:a>b;
 
 /* ---------- ui helpers ---------- */
 let toastT=null;
-function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2600)}
+/* Bewegung: gemeinsame Kurven, Reduced Motion beachtet */
+const EASE_OUT='cubic-bezier(0.23, 1, 0.32, 1)';
+const RM=window.matchMedia?matchMedia('(prefers-reduced-motion: reduce)'):{matches:false};
+function anim(el,kf,o){try{return el&&el.animate?el.animate(kf,o):null}catch(e){return null}}
+function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
+function celebrate(icon,title,sub){
+ const d=document.createElement('div');d.className='cel';d.setAttribute('aria-hidden','true');
+ d.innerHTML='<div class="cb"><div class="ci">'+icon+'</div><b>'+esc(title)+'</b>'+(sub?'<span>'+esc(sub)+'</span>':'')+'</div>';
+ document.body.appendChild(d);
+ const mv=!RM.matches;
+ const a=anim(d.firstChild,[{opacity:0,transform:mv?'scale(0.9)':'none',easing:EASE_OUT},{opacity:1,transform:'none',offset:.2},{opacity:1,transform:'none',offset:.8,easing:EASE_OUT},{opacity:0,transform:mv?'scale(0.97)':'none'}],{duration:1800,fill:'forwards'});
+ if(a)a.onfinish=()=>d.remove();else setTimeout(()=>d.remove(),1800);
+}
 function setBanner(msg){const b=$('#banner');b.textContent=msg||'';b.hidden=!msg}
-function openSheet(html){const w=$('#sheetWrap'),s=$('#sheet');const keep=!w.hidden?s.scrollTop:0;s.innerHTML='<div class="grab"></div>'+html;w.hidden=false;s.scrollTop=keep}
-function closeSheet(){$('#sheetWrap').hidden=true;$('#sheet').innerHTML=''}
+let shT=null;
+function openSheet(html){
+ const w=$('#sheetWrap'),s=$('#sheet');clearTimeout(shT);
+ const wasOpen=!w.hidden&&w.classList.contains('open');const keep=wasOpen?s.scrollTop:0;
+ s.innerHTML='<div class="grab"></div>'+html;w.classList.remove('closing');w.hidden=false;
+ if(wasOpen){s.scrollTop=keep;return}
+ s.scrollTop=0;void s.offsetHeight;w.classList.add('open');
+}
+function closeSheet(){
+ const w=$('#sheetWrap');if(w.hidden)return;
+ w.classList.remove('open');w.classList.add('closing');clearTimeout(shT);
+ shT=setTimeout(()=>{w.hidden=true;w.classList.remove('closing');$('#sheet').innerHTML=''},260);
+}
 function ask(msg,ok,danger){return new Promise(res=>{const d=$('#dlg');d.innerHTML='<div class="dbox"><p>'+esc(msg)+'</p><div class="row"><button class="btn grow" data-r="0">Abbrechen</button><button class="btn grow '+(danger?'dangerf':'pri')+'" data-r="1">'+esc(ok||'OK')+'</button></div></div>';d.hidden=false;d.onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;d.hidden=true;d.onclick=null;res(b.dataset.r==='1')}})}
 function dots(list,planned){return '<div class="ds">'+list.map(w=>'<i class="dot" style="background:'+esc(wColor(w))+'"></i>').join('')+(planned||[]).map(it=>'<i class="dot plan" style="border-color:'+esc(colorOf(it.t))+'"></i>').join('')+'</div>'}
 function matchDone(pl,done){const used=new Set();return pl.map(it=>{const w=done.find(w=>w.tid===it.t&&!used.has(w.id));if(w)used.add(w.id);return w||null})}
@@ -1152,13 +1214,14 @@ function exCard(e,i){
 function renderSess(){
  const el=$('#sess');
  if(!S.sess||!S.sessOpen){el.hidden=true;el.innerHTML='';$('#rest').hidden=true;$('#tabs').hidden=!S.booted;return}
- const s=S.sess,keep=el.hidden?0:el.scrollTop;
+ const s=S.sess,entering=el.hidden,keep=entering?0:el.scrollTop;
  el.hidden=false;$('#tabs').hidden=true;
  el.innerHTML='<header class="sh"><div class="in"><div class="row"><button class="ib" data-a="sess-min" aria-label="Minimieren">'+IC.down+'</button><div class="grow"><div class="tt">'+esc(s.name)+'</div><div class="sub">'+(s.edit?'Bearbeiten · ':'')+fmtDate(s.date)+'</div></div><button class="btn pri sm" data-a="sess-finish">'+(s.edit?'Speichern':'Fertig')+'</button></div><div class="stats"><div>Dauer<b id="sDur">–</b></div><div>Volumen<b id="sVol">0 kg</b></div><div>Sätze<b id="sSets">0</b></div></div></div></header>'+
  '<div class="sbd">'+(s.light?'<p class="note mt">Leichte Variante nach dem Spiel: ein Satz weniger, Box Jumps weggelassen.</p>':'')+(s.manual&&!s.edit?'<p class="note mt">Nachtrag für '+fmtDate(s.date)+'. Pausentimer ist aus.</p>':'')+
  s.exercises.map(exCard).join('')+(s.exercises.length?'':'<div class="empty">Noch keine Übung. Füge unten eine hinzu.</div>')+
  '<button class="btn full" data-a="ex-add">+ Übung hinzufügen</button><label class="f mt"><span>Notiz zum Workout</span><textarea data-in="snote" placeholder="Wie lief es? Schmerzen, Technik, Gefühl …">'+esc(s.note||'')+'</textarea></label><button class="btn full danger" data-a="sess-discard">'+(s.edit?'Änderungen verwerfen':'Workout verwerfen')+'</button></div>';
  el.scrollTop=keep;updStats();tickRest();
+ if(entering)anim(el,[{opacity:0,transform:RM.matches?'none':'translateY(24px)'},{opacity:1,transform:'none'}],{duration:300,easing:EASE_OUT});
 }
 function updStats(){
  const s=S.sess;if(!s||!S.sessOpen)return;let v=0,n=0;
@@ -1217,6 +1280,7 @@ function saveSession(){
  put('workouts',w.id,w);
  const wasEdit=s.edit;S.sess=null;S.sessOpen=false;R.end=0;saveDraft();closeSheet();renderSess();
  S.calSel=date;render(true);
+ if(prs.length)celebrate('🏆','Neuer Rekord!',prs.slice(0,2).join(', ')+(prs.length>2?' …':''));
  toast(prs.length?'Neuer Rekord: '+prs.slice(0,2).join(', ')+(prs.length>2?' …':''):(wasEdit?'Änderungen gespeichert':'Workout gespeichert. Stark!'));
 }
 
@@ -1230,7 +1294,7 @@ function tickRest(){
  if(left<=0){R.end=0;clearInterval(R.iv);el.hidden=true;beep();toast('Pause vorbei – nächster Satz');return}
  el.hidden=!(S.sess&&S.sessOpen);
  $('#restT').textContent=mmss(Math.ceil(left));
- $('#restBar').style.width=(100-left/Math.max(1,R.total)*100).toFixed(1)+'%';
+ $('#restBar').style.transform='scaleX('+(1-left/Math.max(1,R.total)).toFixed(3)+')';
 }
 let AC=null;
 document.addEventListener('pointerdown',()=>{try{if(!AC){const A=window.AudioContext||window.webkitAudioContext;if(A)AC=new A()}if(AC&&AC.state==='suspended')AC.resume().catch(()=>{})}catch(e){}},{passive:true});
@@ -1424,6 +1488,7 @@ const A={
     const hasPrev=e.prev&&e.prev[wi];n.ph=n.ph||{};for(const f of fields(e.kind))if(!hasPrev||!n.ph[f])n.ph[f]=String(st[f])}}
   }else st.done=false;
   saveDraft();renderSess();
+  if(st.done&&!RM.matches)anim(document.querySelector('#sess [data-a=set-done][data-i="'+b.dataset.i+'"][data-j="'+b.dataset.j+'"]'),[{transform:'scale(0.85)'},{transform:'scale(1)'}],{duration:160,easing:EASE_OUT});
  },
  'set-add':b=>{const e=sessEx(b);if(!e)return;const l=e.sets[e.sets.length-1];e.sets.push({kg:'',reps:'',sec:'',w:false,done:false,ph:l?{kg:l.kg||(l.ph||{}).kg||'',reps:l.reps||(l.ph||{}).reps||'',sec:l.sec||(l.ph||{}).sec||''}:{}});saveDraft();renderSess()},
  'ex-add':()=>exAddSheet(),
@@ -1535,7 +1600,7 @@ const onIn=e=>{const t=e.target,k=t.dataset&&t.dataset.in;if(k&&IN[k])IN[k](t)};
 document.addEventListener('input',onIn);
 document.addEventListener('change',e=>{const t=e.target;if(t.type==='checkbox'||t.tagName==='SELECT')onIn(e)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#dlg').hidden)return;if(!$('#sheetWrap').hidden)closeSheet()}});
-function route(){const h=location.hash.replace('#','');S.tab=['heute','kalender','fortschritt','plan'].includes(h)?h:'heute';closeSheet();render(true);window.scrollTo(0,0)}
+function route(){const h=location.hash.replace('#','');const prev=S.tab;S.tab=['heute','kalender','fortschritt','plan'].includes(h)?h:'heute';closeSheet();render(true);window.scrollTo(0,0);if(prev!==S.tab)anim($('#view'),[{opacity:.4},{opacity:1}],{duration:150,easing:EASE_OUT})}
 window.addEventListener('hashchange',route);
 window.addEventListener('online',()=>flushAll());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){flushAll();tickRest();updStats()}});
