@@ -372,7 +372,9 @@ const DEF={v:1,
  modeDefault:'sat',weekModes:{},
  settings:{step:2.5,weekGoal:6,sound:true}
 };
-const ACT={team:{name:'Mannschaftstraining',short:'Team',color:'#a78bfa',min:90},game:{name:'Spiel',short:'Spiel',color:'#3ddc84',min:60}};
+const ACT={team:{name:'Mannschaftstraining',short:'Team',color:'#a78bfa',min:90,info:''},game:{name:'Spiel',short:'Spiel',color:'#3ddc84',min:60,info:''}};
+const ACT_DEF=JSON.parse(JSON.stringify(ACT));
+function applyAct(){const o=(S.cfg&&S.cfg.act)||{};for(const k of Object.keys(ACT_DEF)){const v=o[k]||{};Object.assign(ACT[k],ACT_DEF[k]);for(const f of ['name','short','color','info'])if(typeof v[f]==='string'&&v[f].trim())ACT[k][f]=v[f];if(+v.min>0)ACT[k].min=Math.round(+v.min)}}
 const SHORT={push:'Push',pull:'Pull',ges:'Kraft',spr:'Sprung',stab:'Stabi'};
 const autoShort=n=>String(n||'Einheit').split(/[\s&(,]/).filter(Boolean)[0].slice(0,8);
 const MODES=[['sat','Spiel Sa'],['sun','Spiel So'],['none','Kein Spiel']];
@@ -474,7 +476,8 @@ function spMode(mk){
  const s=S.cfg.spond;if(!s||!s.from)return null;
  const m=parseKey(mk),ks=[0,1,2,3,4,5,6].map(i=>dkey(addDays(m,i)));
  if(!ks.some(spCovers))return null;
- const g=spEv().filter(e=>e.kind==='game'&&ks.includes(e.date));
+ const mvs=Array.isArray(S.cfg.moves)?S.cfg.moves:[];
+ const g=spEv().filter(e=>e.kind==='game').map(e=>{const m=mvs.find(x=>x.sp===e.id&&x.from===e.date);return {date:m?m.to:e.date}}).filter(e=>ks.includes(e.date));
  if(g.some(e=>e.date===ks[5]))return 'sat';if(g.some(e=>e.date===ks[6]))return 'sun';
  if(g.length)return null;
  return ks.every(spCovers)?'none':null;
@@ -553,7 +556,8 @@ function spPending(){
  const s=S.cfg.spond;if(!s)return [];
  const skip=new Set(s.skip||[]),now=new Date(),tk=dkey(now),hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
  const lim=dkey(addDays(now,-28)),bd=byDate();
- return spEv().filter(e=>e.date>=lim&&(e.date<tk||(e.date===tk&&(e.end||e.time||'99')<=hm))&&!skip.has(e.id)&&!(bd.get(e.date)||[]).some(w=>w.spond===e.id||w.tid===e.kind));
+ const eff=e=>{const m=moves().find(x=>x.sp===e.id&&x.from===e.date);return m?{date:m.to,time:''}:e};
+ return spEv().filter(e=>{const f=eff(e);return f.date>=lim&&(f.date<tk||(f.date===tk&&(f===e?(e.end||e.time||'99'):'99')<=hm))&&!skip.has(e.id)&&!(bd.get(f.date)||[]).some(w=>w.spond===e.id||w.tid===e.kind)});
 }
 const modeFor=mk=>S.cfg.weekModes[mk]||spMode(mk)||S.cfg.modeDefault;
 function basePlan(date){
@@ -567,16 +571,16 @@ const moves=()=>Array.isArray(S.cfg.moves)?S.cfg.moves:[];
 const sameIt=(a,b)=>a.t===b.t&&!!a.light===!!b.light;
 function planFor(date){
  const k=dkey(date),mv=moves();
- const valid=m=>tpl(m.t)&&basePlan(parseKey(m.from)).some(it=>!it.sp&&sameIt(it,m));
- let items=basePlan(date).filter(it=>it.sp||!mv.some(m=>m.from===k&&sameIt(m,it)&&valid(m)));
- for(const m of mv)if(m.to===k&&m.from!==k&&valid(m))items.push({t:m.t,light:!!m.light,mv:m.id,from:m.from});
+ const valid=m=>{if(m.sp){const e=spGet(m.sp);return !!e&&e.date===m.from}return !!(tpl(m.t)||ACT[m.t])&&basePlan(parseKey(m.from)).some(it=>!it.sp&&sameIt(it,m))};
+ let items=basePlan(date).filter(it=>it.sp?!mv.some(m=>m.sp===it.sp&&m.from===k&&valid(m)):!mv.some(m=>!m.sp&&m.from===k&&sameIt(m,it)&&valid(m)));
+ for(const m of mv)if(m.to===k&&m.from!==k&&valid(m))items.push(m.sp?{t:m.t,sp:m.sp,mv:m.id,from:m.from}:{t:m.t,light:!!m.light,mv:m.id,from:m.from});
  return items;
 }
 let MV=null;
-function moveSheet(from,t,light,mvId){
+function moveSheet(from,t,light,mvId,sp){
  const m=mvId?moves().find(x=>x.id===mvId):null;const orig=m?m.from:from,cur=from;
- MV={orig,cur,t,light:!!light,id:mvId||null};
- const tk=todayKey();let h='<h2>'+esc(itemName({t,light}))+' verschieben</h2><p class="sub">Gilt nur dieses eine Mal. Dein Wochenplan bleibt gleich.</p><div class="list">';
+ MV={orig,cur,t,light:!!light,id:mvId||null,sp:sp||null};
+ const tk=todayKey();let h='<h2>'+esc(itemName({t,light,sp}))+' verschieben</h2><p class="sub">Gilt nur dieses eine Mal. Dein Wochenplan bleibt gleich.</p><div class="list">';
  for(let i=0;i<14;i++){const d=addDays(parseKey(tk),i),k=dkey(d);if(k===cur)continue;
   const pl=planFor(d);
   h+='<button class="li" data-a="mv-to" data-d="'+k+'"><div class="grow"><b>'+(i===0?'Heute':i===1?'Morgen':DOWL[wd(d)])+', '+fmtShort(k)+'</b><span class="sub">'+(pl.length?esc(pl.map(itemName).join(', ')):'Frei')+'</span></div></button>'}
@@ -585,8 +589,8 @@ function moveSheet(from,t,light,mvId){
  openSheet(h+'<button class="btn full mt" data-a="sheet-close">Abbrechen</button>');
 }
 function mvBtn(k,it){
- if(it.sp||ACT[it.t]||!tpl(it.t))return '';
- return '<button class="ib" data-a="mv-open" data-d="'+k+'" data-t="'+esc(it.t)+'" data-l="'+(it.light?1:0)+'"'+(it.mv?' data-mv="'+esc(it.mv)+'"':'')+' aria-label="'+esc(itemName(it))+' auf einen anderen Tag verschieben" title="Verschieben">'+IC.move+'</button>';
+ if(!ACT[it.t]&&!tpl(it.t))return '';
+ return '<button class="ib" data-a="mv-open" data-d="'+k+'" data-t="'+esc(it.t)+'" data-l="'+(it.light?1:0)+'"'+(it.mv?' data-mv="'+esc(it.mv)+'"':'')+(it.sp?' data-sp="'+esc(it.sp)+'"':'')+' aria-label="'+esc(itemName(it))+' auf einen anderen Tag verschieben" title="Verschieben">'+IC.move+'</button>';
 }
 const itemName=it=>{if(it.sp){const e=spGet(it.sp);if(e)return spLabel(e)}return nameOf(it.t)+(it.light?' (leicht)':'')};
 const fields=k=>k==='kg'?['kg','reps']:k==='reps'?['reps']:['sec'];
@@ -665,7 +669,7 @@ function openPlanned(date){const pl=planFor(date);const done=byDate().get(dkey(d
 function render(force){
  const ae=document.activeElement;
  if(!force&&ae&&$('#view').contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)){S.pend=true;return}
- S.pend=false;if(!S.booted)return;
+ S.pend=false;if(!S.booted)return;applyAct();
  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.tab===S.tab));
  const v={heute:vHeute,kalender:vKal,fortschritt:vProg,plan:vPlan}[S.tab]||vHeute;
  $('#view').innerHTML=v();
@@ -708,7 +712,7 @@ function vHeute(){
   if(done)act='<button class="done-tag" data-a="wopen" data-id="'+esc(done.id)+'">'+IC.check+'Erledigt</button>';
   else if(ACT[it.t])act='<button class="btn sm" data-a="act" data-t="'+it.t+'" data-d="'+tk+'"'+(it.sp?' data-sp="'+esc(it.sp)+'"':'')+'>Eintragen</button>';
   else act='<button class="btn pri sm" data-a="start" data-t="'+esc(it.t)+'" data-l="'+(it.light?1:0)+'">Starten</button>';
-  h+='<div class="item"><i class="bar" style="background:'+esc(colorOf(it.t))+'"></i><div class="grow"><div class="nm">'+esc(itemName(it))+'</div>'+(info?'<div class="sub">'+esc(info)+'</div>':'')+(it.light?'<div class="sub">Ein Satz weniger, ohne Box Jumps</div>':'')+(it.mv?'<div class="sub">Verschoben von '+esc(fmtShort(it.from))+'</div>':'')+'</div>'+(done?'':mvBtn(tk,it))+act+'</div>';
+  h+='<div class="item"><i class="bar" style="background:'+esc(colorOf(it.t))+'"></i><div class="grow"><div class="nm">'+esc(itemName(it))+'</div>'+(info?'<div class="sub">'+esc(info)+'</div>':'')+(it.light?'<div class="sub">Ein Satz weniger, ohne Box Jumps</div>':'')+(it.mv?'<div class="sub">Verschoben von '+esc(fmtShort(it.from))+'</div>':'')+(ACT[it.t]&&!done&&ACT[it.t].info?'<div class="sub" style="white-space:pre-line;margin-top:2px">'+esc(ACT[it.t].info)+'</div>':'')+'</div>'+(done?'':mvBtn(tk,it))+act+'</div>';
  }
  const extra=todays.filter(w=>!plan.some(it=>it.t===w.tid));
  for(const w of extra)h+='<div class="item"><i class="bar" style="background:'+esc(wColor(w))+'"></i><div class="grow"><div class="nm">'+esc(w.name)+'</div><div class="sub">'+esc(w.tid==='game'&&gameLine(w)?gameLine(w):'Zusätzlich')+'</div></div><button class="done-tag" data-a="wopen" data-id="'+esc(w.id)+'">'+IC.check+'Erledigt</button></div>';
@@ -764,22 +768,22 @@ function weekPlanner(st){
  for(let i=0;i<7;i++){const d=addDays(mon,i),k=dkey(d),list=bd.get(k)||[],past=k<tk;
   const open=k>=minK?openPlanned(d):[];
   let ch=list.map(w=>{const c=wColor(w);return '<span class="wc'+(lum(c)>.55?'':' lt')+'" style="background:'+esc(c)+'" title="'+esc(w.name)+' (erledigt)">'+esc(shortOf(w.tid))+'</span>'}).join('');
-  ch+=open.map(it=>{const c=esc(colorOf(it.t)),mov=!it.sp&&!ACT[it.t]&&tpl(it.t);const isPk=pk&&pk.d===k&&pk.t===it.t&&!!pk.light===!!it.light;
-   return '<span class="wc pl'+(mov?' drag':'')+(past?' miss':'')+(isPk?' pick':'')+'" style="border-color:'+c+';color:'+c+'"'+(mov?' data-chip="1" data-d="'+k+'" data-t="'+esc(it.t)+'" data-l="'+(it.light?1:0)+'"'+(it.mv?' data-mv="'+esc(it.mv)+'"':''):'')+' title="'+esc(itemName(it))+'">'+esc(shortOf(it.t))+(it.light?' L':'')+'</span>'}).join('');
+  ch+=open.map(it=>{const c=esc(colorOf(it.t)),mov=!!(ACT[it.t]||tpl(it.t));const isPk=pk&&pk.d===k&&pk.t===it.t&&!!pk.light===!!it.light&&(pk.sp||'')===(it.sp||'');
+   return '<span class="wc pl'+(mov?' drag':'')+(past?' miss':'')+(isPk?' pick':'')+'" style="border-color:'+c+';color:'+c+'"'+(mov?' data-chip="1" data-d="'+k+'" data-t="'+esc(it.t)+'" data-l="'+(it.light?1:0)+'"'+(it.mv?' data-mv="'+esc(it.mv)+'"':'')+(it.sp?' data-sp="'+esc(it.sp)+'"':''):'')+' title="'+esc(itemName(it))+'">'+esc(shortOf(it.t))+(it.light?' L':'')+'</span>'}).join('');
   h+='<div class="wcol'+(k===tk?' today':'')+(past?' past':'')+(pk&&!past&&k!==pk.d?' ok':'')+'" data-a="wp-day" data-d="'+k+'"><span class="dl">'+DOW[i]+'</span><span class="dn">'+d.getDate()+'</span>'+ch+'</div>'}
  h+='</div><p class="sub" style="margin-top:10px">'+(pk?'Oder mit dem Pfeil oben zur nächsten Woche wechseln.':'<b style="color:var(--ink)">Verschieben:</b> Einheit antippen, dann den neuen Tag. Oder mit dem Finger rüberziehen.<br>Ausgefüllt = erledigt · Umrandet = geplant')+'</p></div>';
  return h;
 }
-function moveItem(from,t,light,mvId,to){
- const m=mvId?moves().find(x=>x.id===mvId):null,orig=m?m.from:from;
+function moveItem(from,t,light,mvId,to,sp){
+ const m=mvId?moves().find(x=>x.id===mvId):null,orig=m?m.from:from;sp=sp||(m&&m.sp)||null;
  S.pick=null;
  if(to===from){render(true);return false}
  if(to<todayKey()){toast('Nur auf heute oder später verschieben');render(true);return false}
  const lim=dkey(addDays(new Date(),-60));
  const mv=moves().filter(x=>x.id!==mvId&&x.to>=lim);
- if(to!==orig)mv.push({id:mvId||uid8(),t,light:!!light,from:orig,to});
+ if(to!==orig)mv.push(sp?{id:mvId||uid8(),t,sp,from:orig,to}:{id:mvId||uid8(),t,light:!!light,from:orig,to});
  S.cfg.moves=mv;
- if(saveCfg()){render(true);toast(itemName({t,light})+' liegt jetzt am '+fmtDate(to))}
+ if(saveCfg()){render(true);toast(itemName({t,light,sp})+' liegt jetzt am '+fmtDate(to))}
  return true;
 }
 /* Ziehen mit dem Finger */
@@ -801,11 +805,11 @@ document.addEventListener('pointermove',e=>{
 function endDrag(e,cancel){
  if(!DRG||(e&&e.pointerId!==DRG.id))return;const d=DRG;DRG=null;
  if(!d.on){ // kurzer Tipp = auswählen
-  S.wpDragT=Date.now();const c=d.c.dataset;if(S.pick&&S.pick.d===c.d&&S.pick.t===c.t){S.pick=null}else S.pick={d:c.d,t:c.t,light:c.l==='1',mv:c.mv||null};
+  S.wpDragT=Date.now();const c=d.c.dataset;if(S.pick&&S.pick.d===c.d&&S.pick.t===c.t&&(S.pick.sp||'')===(c.sp||'')){S.pick=null}else S.pick={d:c.d,t:c.t,light:c.l==='1',mv:c.mv||null,sp:c.sp||null};
   render(true);return}
  S.wpDragT=Date.now();d.g&&d.g.remove();d.hov&&d.hov.classList.remove('hov');
  const c=d.c.dataset;
- if(!cancel&&d.hov&&!d.hov.classList.contains('past'))moveItem(c.d,c.t,c.l==='1',c.mv||null,d.hov.dataset.d);else{S.pick=null;render(true)}
+ if(!cancel&&d.hov&&!d.hov.classList.contains('past'))moveItem(c.d,c.t,c.l==='1',c.mv||null,d.hov.dataset.d,c.sp||null);else{S.pick=null;render(true)}
 }
 document.addEventListener('pointerup',e=>endDrag(e,false));
 document.addEventListener('pointercancel',e=>endDrag(e,true));
@@ -1053,6 +1057,7 @@ function vPlan(){
  for(const t of S.cfg.templates){
   h+='<div class="card"><div class="tcard" style="border-color:'+esc(t.color)+'"><div class="row"><h3 class="grow">'+esc(t.name)+'</h3><span class="sub">'+esc(t.dur||'')+'</span></div><div class="sub">'+(t.ex.length?t.ex.map(e=>esc(e.name)+' '+esc(tgt(e))).join(' · '):'Keine Übungen')+'</div><div class="g2"><button class="btn sm" data-a="ed-open" data-t="'+esc(t.id)+'">Bearbeiten</button><button class="btn pri sm" data-a="start" data-t="'+esc(t.id)+'" data-l="0">Starten</button></div></div></div>';
  }
+ for(const [k,a] of Object.entries(ACT))h+='<div class="card"><div class="tcard" style="border-color:'+esc(a.color)+'"><div class="row"><h3 class="grow">'+esc(a.name)+'</h3><span class="sub">ca. '+a.min+' Min</span></div><div class="sub" style="white-space:pre-line">'+(a.info?esc(a.info):'Noch kein Inhalt eingetragen.')+'</div><div class="g2"><button class="btn sm" data-a="act-ed" data-t="'+k+'">Bearbeiten</button><button class="btn pri sm" data-a="act" data-t="'+k+'">Eintragen</button></div></div></div>';
  h+='<button class="btn full" data-a="ed-open" data-t="">+ Neue Einheit</button>';
  const st=S.cfg.settings;
  h+='<div class="card mt"><h2>Einstellungen</h2><div class="g2"><label class="f" style="margin:0"><span>Wochenziel (Einträge)</span><input inputmode="numeric" data-in="set" data-f="weekGoal" value="'+esc(st.weekGoal)+'"></label><label class="f" style="margin:0"><span>Steigerung (kg)</span><input inputmode="decimal" data-in="set" data-f="step" value="'+esc(fmtIn(st.step))+'"></label></div><label class="cb mt"><input type="checkbox" data-in="set" data-f="sound" '+(st.sound?'checked':'')+'> Ton, wenn die Pause vorbei ist</label><p class="sub">Ein Eintrag ist jedes Workout, Mannschaftstraining oder Spiel. Wochen mit mindestens so vielen Einträgen zählen für den Wochen-Streak.</p></div>';
@@ -1194,7 +1199,7 @@ function wSheet(id){
 }
 function actSheet(t,date,ex,sp){
  const a=ACT[t],se=!ex&&sp?spGet(sp):null,w=ex||(se?{opp:se.opp,venue:se.venue,minutes:se.min||undefined}:{});
- let h='<h2>'+(ex?a.name+' bearbeiten':a.name+' eintragen')+'</h2><div class="g2"><label class="f"><span>Datum</span><input type="date" id="aDate" value="'+esc(w.date||date)+'" max="'+todayKey()+'"></label><label class="f"><span>Dauer (Min)</span><input id="aMin" inputmode="numeric" value="'+esc(w.minutes!=null?w.minutes:a.min)+'"></label></div>';
+ let h='<h2>'+(ex?a.name+' bearbeiten':a.name+' eintragen')+'</h2>'+(a.info&&!ex?'<p class="note" style="white-space:pre-line;margin-bottom:10px">'+esc(a.info)+'</p>':'')+'<div class="g2"><label class="f"><span>Datum</span><input type="date" id="aDate" value="'+esc(w.date||date)+'" max="'+todayKey()+'"></label><label class="f"><span>Dauer (Min)</span><input id="aMin" inputmode="numeric" value="'+esc(w.minutes!=null?w.minutes:a.min)+'"></label></div>';
  if(t==='game'){
   const s=gameScore(w)||{};const v=x=>esc(x!=null&&x!==''?x:'');
   h+='<label class="f"><span>Gegner</span><input id="aOpp" placeholder="z. B. HSG Musterstadt" value="'+v(w.opp)+'"></label>';
@@ -1204,6 +1209,14 @@ function actSheet(t,date,ex,sp){
  h+='<label class="f"><span>Notiz</span><textarea id="aNote" placeholder="Wie lief es?">'+esc(w.note||'')+'</textarea></label>';
  h+='<div class="row mt">'+(ex?'<button class="btn grow danger" data-a="w-del" data-id="'+esc(w.id)+'">Löschen</button>':'<button class="btn grow" data-a="sheet-close">Abbrechen</button>')+'<button class="btn pri grow" data-a="act-save" data-t="'+t+'" data-id="'+esc(w.id||'')+'" data-sp="'+esc(se?se.id:(w.spond||''))+'">Speichern</button></div>';
  openSheet(h);
+}
+function actEdSheet(t){
+ const a=ACT[t];
+ openSheet('<h2>'+esc(a.name)+' bearbeiten</h2><label class="f"><span>Name</span><input id="xaName" value="'+esc(a.name)+'"></label><div class="g2"><label class="f"><span>Kurzname im Kalender</span><input id="xaShort" maxlength="10" value="'+esc(a.short)+'"></label><label class="f"><span>Dauer (Min)</span><input id="xaMin" inputmode="numeric" value="'+esc(a.min)+'"></label></div>'+
+  '<div class="f"><span class="lbl">Farbe</span><div class="row wrap">'+COLORS.map(c=>'<button class="sw'+(c===a.color?' on':'')+'" style="background:'+c+'" data-a="xa-color" data-c="'+c+'" aria-label="Farbe wählen"></button>').join('')+'</div></div>'+
+  '<label class="f"><span>Inhalt / Ablauf</span><textarea id="xaInfo" rows="6" placeholder="'+(t==='game'?'z. B. Treffpunkt 1 Std. vorher, Aufwärmen 20 Min, Ziele: …':'z. B. Aufwärmen, Wurftraining, Abwehr 6:0, Spielformen, Ausdauer')+'">'+esc(a.info||'')+'</textarea></label>'+
+  '<p class="sub">Der Inhalt erscheint auf „Heute“ unter der Einheit und beim Eintragen.</p>'+
+  '<div class="row mt"><button class="btn grow" data-a="sheet-close">Abbrechen</button><button class="btn pri grow" data-a="xa-save" data-t="'+t+'" data-c="'+esc(a.color)+'" id="xaSave">Speichern</button></div><button class="btn full sm" data-a="xa-reset" data-t="'+t+'">Auf Standard zurücksetzen</button>');
 }
 function addDaySheet(k){
  let h='<h2>Eintrag für '+fmtDate(k)+'</h2><p class="sub">'+(k===todayKey()?'Workout starten oder Spiel und Training eintragen.':'Nachträglich eintragen.')+'</p><div class="list">';
@@ -1257,11 +1270,21 @@ const A={
  pmode:b=>{S.planMode=b.dataset.m;render(true)},
  start:b=>startSession(b.dataset.t,b.dataset.l==='1',b.dataset.d||null),
  act:b=>actSheet(b.dataset.t,b.dataset.d||todayKey(),null,b.dataset.sp||null),
- 'mv-open':b=>moveSheet(b.dataset.d,b.dataset.t,b.dataset.l==='1',b.dataset.mv||null),
- 'mv-to':b=>{if(!MV)return;const m=MV;MV=null;closeSheet();moveItem(m.cur,m.t,m.light,m.id,b.dataset.d)},
+ 'act-ed':b=>actEdSheet(b.dataset.t),
+ 'xa-color':b=>{document.querySelectorAll('#sheet .sw').forEach(x=>x.classList.toggle('on',x===b));$('#xaSave').dataset.c=b.dataset.c},
+ 'xa-save':b=>{
+  const t=b.dataset.t,name=$('#xaName').value.trim(),mn=Math.round(num($('#xaMin').value)||0);
+  if(!name){toast('Bitte einen Namen eingeben');return}
+  if(mn<5||mn>600){toast('Dauer bitte zwischen 5 und 600 Minuten');return}
+  S.cfg.act=S.cfg.act||{};S.cfg.act[t]={name,short:$('#xaShort').value.trim().slice(0,10)||autoShort(name),color:b.dataset.c,min:mn,info:$('#xaInfo').value.trim().slice(0,1000)};
+  if(saveCfg()){closeSheet();render(true);toast('Gespeichert')}
+ },
+ 'xa-reset':async b=>{if(!await ask('Name, Farbe, Dauer und Inhalt auf Standard zurücksetzen?','Zurücksetzen'))return;if(S.cfg.act)delete S.cfg.act[b.dataset.t];if(saveCfg()){closeSheet();render(true)}},
+ 'mv-open':b=>moveSheet(b.dataset.d,b.dataset.t,b.dataset.l==='1',b.dataset.mv||null,b.dataset.sp||null),
+ 'mv-to':b=>{if(!MV)return;const m=MV;MV=null;closeSheet();moveItem(m.cur,m.t,m.light,m.id,b.dataset.d,m.sp)},
  'wp-day':b=>{
   if(Date.now()-(S.wpDragT||0)<500)return;
-  if(S.pick){if(b.classList.contains('past')){toast('Nur auf heute oder später verschieben');return}const p=S.pick;moveItem(p.d,p.t,p.light,p.mv,b.dataset.d);return}
+  if(S.pick){if(b.classList.contains('past')){toast('Nur auf heute oder später verschieben');return}const p=S.pick;moveItem(p.d,p.t,p.light,p.mv,b.dataset.d,p.sp);return}
   dayInfo(b.dataset.d);
  },
  'wp-cancel':()=>{S.pick=null;render(true)},
