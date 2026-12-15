@@ -116,6 +116,13 @@ label.f>span,.lbl{display:block;font-size:13px;color:var(--mute);margin-bottom:4
 .hz button:disabled{background:transparent!important;color:#3a404a}
 .hz .sum{font-size:11px;color:#c9ced6;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;line-height:1.1}
 .hz .sum i{font-style:normal;font-size:9px;color:var(--mute);font-weight:600}
+.hzz{overflow-x:auto;position:relative;margin:12px -4px 4px;padding:4px 4px 8px;-webkit-overflow-scrolling:touch}
+.hzz .hm{position:relative;width:max-content}
+.hzz .hc{position:relative;width:34px;height:34px}
+.hzz .dl{position:sticky;left:-4px;z-index:2;background:var(--card);line-height:34px;padding-left:2px;box-shadow:6px 0 0 var(--card)}
+.hzz .hc small{position:absolute;top:3px;left:5px;font-size:9px;font-weight:600;color:rgba(255,255,255,.6)}
+.hzz .hc.dk small{color:rgba(0,0,0,.6)}
+.hzz .hc.sel{outline:2px solid #fff;outline-offset:1px}
 .hzd{background:var(--card2);border-radius:14px;padding:12px;margin-top:12px}
 .hm em{font-style:normal;white-space:nowrap;overflow:visible;line-height:12px}
 .legend{display:flex;gap:4px;align-items:center;font-size:11px;color:var(--mute);justify-content:flex-end;margin-top:8px}
@@ -786,30 +793,28 @@ function heatmap(type){
 let HZ={type:'train',sel:null,n:8};
 function lum(hex){const n=parseInt(hex.slice(1),16);return(0.299*(n>>16)+0.587*(n>>8&255)+0.114*(n&255))/255}
 function hzSheet(){
- const {type,n}=HZ,sleep=type==='sleep',bd=byDate(),dd=days(),tk=todayKey();if(!HZ.sel)HZ.sel=tk;
- let h='<div class="seg" role="group" aria-label="Ansicht"><button class="'+(sleep?'':'on')+'" data-a="hz-type" data-type="train">Training</button><button class="'+(sleep?'on':'')+'" data-a="hz-type" data-type="sleep">Schlaf</button></div>';
- h+='<div class="seg" role="group" aria-label="Zeitraum">'+[[4,'4 Wochen'],[8,'8 Wochen'],[16,'16 Wochen']].map(([v,l])=>'<button class="'+(v===n?'on':'')+'" data-a="hz-n" data-n="'+v+'">'+l+'</button>').join('')+'</div>';
- h+='<div class="hz">'+DOW.map(x=>'<div class="h">'+x+'</div>').join('')+'<div class="h">'+(sleep?'Ø':'Σ')+'</div>';
- const mon=monday(new Date());let tot=0,act=0;const sl=[];
- for(let r=0;r<n;r++){const m=addDays(mon,-7*r);
-  h+='<div class="wk">'+(r===0?'Diese Woche':r===1?'Letzte Woche':'KW '+isoWeek(m))+' · '+fmtShort(dkey(m))+'–'+fmtShort(dkey(addDays(m,6)))+'</div>';
-  let wc=0;const ws=[];
-  for(let i=0;i<7;i++){const d=addDays(m,i),k=dkey(d);
-   if(k>tk){h+='<button disabled aria-hidden="true"><small>'+d.getDate()+'</small></button>';continue}
-   let col,txt,lab;
-   if(sleep){const s=(dd.get(k)||{}).sleep;col=sleepColor(s);txt=s!=null?fmtN(s):'';lab=s!=null?fmtN(s)+' Stunden Schlaf':'kein Schlaf eingetragen';if(s!=null){ws.push(s);sl.push(s)}}
-   else{const l=bd.get(k)||[];col=TRAINC[heatLevel(l)];txt=l.length?shortOf(l[0].tid)+(l.length>1?' +'+(l.length-1):''):'';lab=l.length?l.map(w=>w.name).join(', '):'kein Training';wc+=l.length;if(l.length)act++}
-   h+='<button class="'+[k===tk?'td':'',k===HZ.sel?'sel':'',lum(col)>.55?'dk':''].join(' ')+'" style="background:'+col+'" data-a="hz-day" data-d="'+k+'" aria-label="'+fmtDate(k)+': '+esc(lab)+'"><small>'+d.getDate()+'</small><span>'+esc(txt)+'</span></button>'}
-  tot+=wc;
-  h+='<div class="sum">'+(sleep?(ws.length?fmtN(Math.round(ws.reduce((a,b)=>a+b,0)/ws.length*10)/10)+'<i>h</i>':'–'):wc+'<i>'+(wc===1?'Eintrag':'Einträge')+'</i>')+'</div>';
- }
- h+='</div>';
- if(sleep){const a=sl.length?sl.reduce((x,y)=>x+y,0)/sl.length:null;
-  h+='<div class="sl mt">'+SLEEPL.map(([c,l])=>'<span><i style="background:'+c+'"></i>'+l+'</span>').join('')+'</div>';
-  h+='<div class="g3 mt"><div><div class="big">'+(a!=null?fmtN(Math.round(a*10)/10)+' h':'–')+'</div><div class="sub">Ø Schlaf</div></div><div><div class="big">'+(sl.length?fmtN(Math.min(...sl))+'–'+fmtN(Math.max(...sl)):'–')+'</div><div class="sub">kürzeste–längste</div></div><div><div class="big">'+(sl.length?sl.filter(s=>s>=8&&s<=10).length+'/'+sl.length:'–')+'</div><div class="sub">Nächte im Ziel</div></div></div>'}
- else h+='<div class="g3 mt"><div><div class="big">'+tot+'</div><div class="sub">Einträge</div></div><div><div class="big">'+act+'</div><div class="sub">aktive Tage</div></div><div><div class="big">'+fmtN(Math.round(tot/n*10)/10)+'</div><div class="sub">pro Woche</div></div></div>';
+ const sleep=HZ.type==='sleep',N=16,bd=byDate(),dd=days(),tk=todayKey();if(!HZ.sel)HZ.sel=tk;
+ const start=addDays(monday(new Date()),-7*(N-1));
+ let tot=0;const sl=[];
+ let g='<div class="hzz" id="hzz"><div class="hm" style="grid-template-columns:24px repeat('+N+',34px);gap:4px"><em class="dl" style="line-height:12px"></em>';
+ let lastM=-1;
+ for(let c=0;c<N;c++){const mm=addDays(start,7*c+6).getMonth();g+='<em>'+(mm!==lastM?MONS[mm]:'')+'</em>';lastM=mm}
+ for(let r=0;r<7;r++){g+='<em class="dl">'+DOW[r]+'</em>';
+  for(let c=0;c<N;c++){const d=addDays(start,7*c+r),k=dkey(d);if(k>tk){g+='<i class="f"></i>';continue}
+   let col,lab;
+   if(sleep){const v=(dd.get(k)||{}).sleep;col=sleepColor(v);lab=v!=null?fmtN(v)+' Stunden Schlaf':'kein Schlaf eingetragen';if(v!=null)sl.push(v)}
+   else{const l=bd.get(k)||[];col=TRAINC[heatLevel(l)];lab=l.length?l.map(w=>w.name).join(', '):'kein Training';tot+=l.length}
+   g+='<button class="hc'+(k===tk?' td':'')+(k===HZ.sel?' sel':'')+(lum(col)>.55?' dk':'')+'" style="background:'+col+'" data-a="hz-day" data-d="'+k+'" aria-label="'+fmtDate(k)+': '+esc(lab)+'"><small>'+d.getDate()+'</small></button>'}}
+ g+='</div></div>';
+ const avg=sl.length?sl.reduce((x,y)=>x+y,0)/sl.length:null;
+ let h='<div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2 style="margin:0">'+(sleep?'Schlaf-Heatmap':'Trainings-Heatmap')+'</h2><div class="sub">Letzte 16 Wochen · Tag antippen</div></div>'+
+  '<div style="text-align:right"><div class="big">'+(sleep?(avg!=null?'Ø '+fmtN(Math.round(avg*10)/10)+' h':'–'):tot)+'</div><div class="sub">'+(sleep?'Schlaf pro Nacht':(tot===1?'Workout':'Workouts')+' gesamt')+'</div></div></div>';
+ h+=g;
+ h+=sleep?'<div class="sl">'+SLEEPL.map(([c,l])=>'<span><i style="background:'+c+'"></i>'+l+'</span>').join('')+'</div>':'<div class="legend">weniger '+TRAINC.map(c=>'<i style="background:'+c+'"></i>').join('')+' mehr</div>';
  h+='<div class="hzd">'+dayBlock(HZ.sel)+'</div>';
- openSheet('<h2>'+(sleep?'Schlaf':'Training')+' im Detail</h2>'+h+'<button class="btn full mt" data-a="sheet-close">Schließen</button>');
+ const prev=document.getElementById('hzz');const sx=prev&&!$('#sheetWrap').hidden?prev.scrollLeft:null;
+ openSheet(h+'<button class="btn full mt" data-a="sheet-close">Schließen</button>');
+ const el=document.getElementById('hzz');if(el){if(sx!=null)el.scrollLeft=sx;else{const sel=el.querySelector('.sel');el.scrollLeft=sel?Math.max(0,sel.offsetLeft-el.clientWidth/2):el.scrollWidth}}
 }
 function dayInfo(k){openSheet(dayBlock(k))}
 function dayBlock(k){
