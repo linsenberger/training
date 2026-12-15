@@ -276,6 +276,7 @@ const mmss=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.flo
 const isoWeek=d=>{const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const day=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-day);const y0=new Date(Date.UTC(t.getUTCFullYear(),0,1));return Math.ceil(((t-y0)/86400000+1)/7)};
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 const IC={
+ move:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4"/></svg>',
  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>',
  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
  down:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
@@ -517,11 +518,37 @@ function spPending(){
  return spEv().filter(e=>e.date>=lim&&(e.date<tk||(e.date===tk&&(e.end||e.time||'99')<=hm))&&!skip.has(e.id)&&!(bd.get(e.date)||[]).some(w=>w.spond===e.id||w.tid===e.kind));
 }
 const modeFor=mk=>S.cfg.weekModes[mk]||spMode(mk)||S.cfg.modeDefault;
-function planFor(date){
+function basePlan(date){
  const k=dkey(date),m=modeFor(dkey(monday(date)));
  let items=((S.cfg.sched[m]||{})['d'+wd(date)]||[]).filter(it=>ACT[it.t]||tpl(it.t));
  if(spCovers(k))items=spDay(k).map(e=>({t:e.kind,sp:e.id})).concat(items.filter(it=>!ACT[it.t]));
  return items;
+}
+/* Verschieben: einmalige Änderung für einen Tag, der Wochenplan bleibt gleich */
+const moves=()=>Array.isArray(S.cfg.moves)?S.cfg.moves:[];
+const sameIt=(a,b)=>a.t===b.t&&!!a.light===!!b.light;
+function planFor(date){
+ const k=dkey(date),mv=moves();
+ const valid=m=>tpl(m.t)&&basePlan(parseKey(m.from)).some(it=>!it.sp&&sameIt(it,m));
+ let items=basePlan(date).filter(it=>it.sp||!mv.some(m=>m.from===k&&sameIt(m,it)&&valid(m)));
+ for(const m of mv)if(m.to===k&&m.from!==k&&valid(m))items.push({t:m.t,light:!!m.light,mv:m.id,from:m.from});
+ return items;
+}
+let MV=null;
+function moveSheet(from,t,light,mvId){
+ const m=mvId?moves().find(x=>x.id===mvId):null;const orig=m?m.from:from,cur=from;
+ MV={orig,cur,t,light:!!light,id:mvId||null};
+ const tk=todayKey();let h='<h2>'+esc(itemName({t,light}))+' verschieben</h2><p class="sub">Gilt nur dieses eine Mal. Dein Wochenplan bleibt gleich.</p><div class="list">';
+ for(let i=0;i<14;i++){const d=addDays(parseKey(tk),i),k=dkey(d);if(k===cur)continue;
+  const pl=planFor(d);
+  h+='<button class="li" data-a="mv-to" data-d="'+k+'"><div class="grow"><b>'+(i===0?'Heute':i===1?'Morgen':DOWL[wd(d)])+', '+fmtShort(k)+'</b><span class="sub">'+(pl.length?esc(pl.map(itemName).join(', ')):'Frei')+'</span></div></button>'}
+ h+='</div>';
+ if(m)h+='<button class="btn full mt" data-a="mv-to" data-d="'+orig+'">Zurück auf '+fmtDate(orig)+'</button>';
+ openSheet(h+'<button class="btn full mt" data-a="sheet-close">Abbrechen</button>');
+}
+function mvBtn(k,it){
+ if(it.sp||ACT[it.t]||!tpl(it.t))return '';
+ return '<button class="ib" data-a="mv-open" data-d="'+k+'" data-t="'+esc(it.t)+'" data-l="'+(it.light?1:0)+'"'+(it.mv?' data-mv="'+esc(it.mv)+'"':'')+' aria-label="'+esc(itemName(it))+' auf einen anderen Tag verschieben" title="Verschieben">'+IC.move+'</button>';
 }
 const itemName=it=>{if(it.sp){const e=spGet(it.sp);if(e)return spLabel(e)}return nameOf(it.t)+(it.light?' (leicht)':'')};
 const fields=k=>k==='kg'?['kg','reps']:k==='reps'?['reps']:['sec'];
@@ -643,7 +670,7 @@ function vHeute(){
   if(done)act='<button class="done-tag" data-a="wopen" data-id="'+esc(done.id)+'">'+IC.check+'Erledigt</button>';
   else if(ACT[it.t])act='<button class="btn sm" data-a="act" data-t="'+it.t+'" data-d="'+tk+'"'+(it.sp?' data-sp="'+esc(it.sp)+'"':'')+'>Eintragen</button>';
   else act='<button class="btn pri sm" data-a="start" data-t="'+esc(it.t)+'" data-l="'+(it.light?1:0)+'">Starten</button>';
-  h+='<div class="item"><i class="bar" style="background:'+esc(colorOf(it.t))+'"></i><div class="grow"><div class="nm">'+esc(itemName(it))+'</div>'+(info?'<div class="sub">'+esc(info)+'</div>':'')+(it.light?'<div class="sub">Ein Satz weniger, ohne Box Jumps</div>':'')+'</div>'+act+'</div>';
+  h+='<div class="item"><i class="bar" style="background:'+esc(colorOf(it.t))+'"></i><div class="grow"><div class="nm">'+esc(itemName(it))+'</div>'+(info?'<div class="sub">'+esc(info)+'</div>':'')+(it.light?'<div class="sub">Ein Satz weniger, ohne Box Jumps</div>':'')+(it.mv?'<div class="sub">Verschoben von '+esc(fmtShort(it.from))+'</div>':'')+'</div>'+(done?'':mvBtn(tk,it))+act+'</div>';
  }
  const extra=todays.filter(w=>!plan.some(it=>it.t===w.tid));
  for(const w of extra)h+='<div class="item"><i class="bar" style="background:'+esc(wColor(w))+'"></i><div class="grow"><div class="nm">'+esc(w.name)+'</div><div class="sub">'+esc(w.tid==='game'&&gameLine(w)?gameLine(w):'Zusätzlich')+'</div></div><button class="done-tag" data-a="wopen" data-id="'+esc(w.id)+'">'+IC.check+'Erledigt</button></div>';
@@ -776,7 +803,11 @@ function vKal(){
  const k=S.calSel,list=bd.get(k)||[],sel=parseKey(k);
  h+='<div class="card"><h2>'+fmtDate(k)+'</h2>';
  const pl=planFor(sel);
- if(pl.length)h+='<p class="sub">Geplant: '+pl.map(it=>esc(itemName(it))).join(', ')+'</p>';
+ const canMove=k>=dkey(addDays(parseKey(tk),-7));
+ if(pl.length){h+='<p class="sub" style="margin-bottom:4px">Geplant</p>';
+  for(const it of pl){const dn=list.some(w=>w.tid===it.t);
+   h+='<div class="item"><i class="bar" style="background:'+esc(colorOf(it.t))+'"></i><div class="grow"><div class="nm">'+esc(itemName(it))+'</div>'+(it.mv?'<div class="sub">Verschoben von '+esc(fmtShort(it.from))+'</div>':'')+'</div>'+(dn?'<span class="sub">erledigt</span>':canMove?mvBtn(k,it):'')+'</div>'}
+  h+='<div style="height:8px"></div>'}
  h+='<div class="list">'+(list.length?list.map(wRow).join(''):'<div class="empty">'+(k>tk?'Noch in der Zukunft.':'Kein Eintrag an diesem Tag.')+'</div>')+'</div>';
  if(k<=tk)h+='<button class="btn full pri" data-a="add-day" data-d="'+k+'">+ Eintrag für diesen Tag</button>';
  h+='</div>';
@@ -1109,6 +1140,14 @@ const A={
  pmode:b=>{S.planMode=b.dataset.m;render(true)},
  start:b=>startSession(b.dataset.t,b.dataset.l==='1',b.dataset.d||null),
  act:b=>actSheet(b.dataset.t,b.dataset.d||todayKey(),null,b.dataset.sp||null),
+ 'mv-open':b=>moveSheet(b.dataset.d,b.dataset.t,b.dataset.l==='1',b.dataset.mv||null),
+ 'mv-to':b=>{
+  if(!MV)return;const to=b.dataset.d,lim=dkey(addDays(new Date(),-60));
+  let mv=moves().filter(m=>m.id!==MV.id&&m.to>=lim);
+  if(to!==MV.orig)mv.push({id:MV.id||uid8(),t:MV.t,light:MV.light,from:MV.orig,to});
+  S.cfg.moves=mv;const name=itemName({t:MV.t,light:MV.light});MV=null;
+  if(saveCfg()){closeSheet();render(true);toast(name+' liegt jetzt am '+fmtDate(to))}
+ },
  'mode-auto':()=>{delete S.cfg.weekModes[dkey(monday(new Date()))];if(saveCfg())render(true)},
  'sp-paste':async()=>{
   let t='';try{if(navigator.clipboard&&navigator.clipboard.readText)t=await navigator.clipboard.readText()}catch(e){}
