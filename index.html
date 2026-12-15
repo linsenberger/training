@@ -89,9 +89,21 @@ label.f>span,.lbl{display:block;font-size:13px;color:var(--mute);margin-bottom:4
 .ds .dot{width:8px;height:8px}
 .ds .dot.plan{border-width:1.5px}
 .hm{display:grid;gap:3px;font-size:10px;color:var(--mute);margin-top:4px}
-.hm i{display:block;aspect-ratio:1;border-radius:3px;background:#20242c}
+.hm i,.hm .hc{display:block;aspect-ratio:1;border-radius:4px;background:#20242c;width:100%;padding:0}
 .hm i.f{background:transparent}
-.hm i.l1{background:#1d4a37}.hm i.l2{background:#1f7a4d}.hm i.l3{background:#29b36a}.hm i.l4{background:#4ef08f}
+.hm .hc.td{outline:2px solid var(--acc);outline-offset:1px}
+.hm .hc:active{transform:scale(.85)}
+.sl{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:10px;font-size:12px;color:var(--mute)}
+.sl span{display:inline-flex;align-items:center;gap:5px}
+.sl i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.ccs{display:flex;flex-direction:column;gap:2px;width:100%;margin-top:3px}
+.cc{display:block;font-size:9px;letter-spacing:-.2px;line-height:1.3;border-radius:4px;padding:1px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#0b0d10;font-weight:700;text-align:left}
+.cc.pl{background:transparent;border:1px dashed;font-weight:600;padding:0 2px}
+.more{font-size:9px;color:var(--mute);text-align:left;padding-left:2px}
+.cal .dn2{font-size:13px;font-weight:700;align-self:flex-start;padding-left:3px}
+.wdl{display:flex;height:24px;border-radius:8px;overflow:hidden;gap:2px}
+.wdl i{display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;color:#0b0d10}
+.fm{width:28px;height:28px;border-radius:8px;display:inline-grid;place-items:center;font-weight:800;font-size:12px;color:#0b0d10}
 .hm em{font-style:normal;white-space:nowrap;overflow:visible;line-height:12px}
 .legend{display:flex;gap:4px;align-items:center;font-size:11px;color:var(--mute);justify-content:flex-end;margin-top:8px}
 .legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
@@ -107,7 +119,8 @@ details li{margin:6px 0}
 .mnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .cal .h{font-size:12px;color:var(--mute);text-align:center;padding-bottom:2px}
-.cal button{min-height:52px;border-radius:10px;background:var(--card2);display:flex;flex-direction:column;align-items:center;padding:6px 2px 4px;font-size:14px;font-weight:600;gap:4px}
+.cal{gap:3px!important}
+.cal button{min-height:74px;border-radius:8px;background:var(--card2);display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:4px 2px;font-size:14px;font-weight:600;overflow:hidden}
 .cal button.out{opacity:.35}
 .cal button.today{outline:2px solid var(--acc)}
 .cal button.sel{background:var(--ink);color:var(--bg)}
@@ -276,34 +289,34 @@ const KINDS={kg:'Gewicht × Wdh.',reps:'Nur Wdh.',time:'Zeit (Sek.)',sprint:'Spr
 const E=(id,name,kind,sets,min,max,rest,note,o)=>Object.assign({id,name,kind,sets,min,max,rest,note:note||'',per:'',skipLight:false},o||{});
 const DEF={v:1,
  templates:[
-  {id:'push',name:'Push',color:'#ff7a45',dur:'ca. 60 Min',ex:[
+  {id:'push',name:'Push',short:'Push',color:'#ff7a45',dur:'ca. 60 Min',ex:[
    E('p1','Medizinball-Brustpass gegen die Wand','kg',3,5,5,105,'Schnell und explosiv, volle Pause'),
    E('p2','Bankdrücken','kg',3,6,8,150,'Technik am Anfang vom Trainer zeigen lassen'),
    E('p3','Schulterdrücken (Kurzhantel)','kg',3,8,10,150,'Bei Schmerzen beim Drücken über Kopf weglassen und abklären'),
    E('p4','Schrägbankdrücken (Kurzhantel)','kg',3,8,10,120),
    E('p5','Dips','reps',3,6,10,120,'Mit Band unterstützen, falls nötig'),
    E('p6','Trizepsdrücken am Kabel','kg',2,10,12,90)]},
-  {id:'pull',name:'Pull',color:'#4c8dff',dur:'ca. 60 Min',ex:[
+  {id:'pull',name:'Pull',short:'Pull',color:'#4c8dff',dur:'ca. 60 Min',ex:[
    E('u1','Medizinball-Slam','kg',3,5,5,105,'Schnell und explosiv, volle Pause'),
    E('u2','Klimmzüge','reps',3,5,8,150,'Mit Band unterstützen, falls nötig'),
    E('u3','Langhantelrudern','kg',3,6,8,150),
    E('u4','Latzug','kg',3,8,10,120),
    E('u5','Face Pulls','kg',3,12,15,90,'Gut für die Wurfschulter'),
    E('u6','Bizepscurls (Kurzhantel)','kg',2,10,12,90)]},
-  {id:'ges',name:'Gesamtkraft',color:'#ff4d6d',dur:'ca. 60 Min',ex:[
+  {id:'ges',name:'Gesamtkraft',short:'Kraft',color:'#ff4d6d',dur:'ca. 60 Min',ex:[
    E('g1','Box Jumps','reps',3,8,8,105,'Hoch springen, leise landen, runtersteigen',{skipLight:true}),
    E('g2','Kniebeuge','kg',3,5,6,150,'Hauptübung. Langhantel, sonst Goblet Squat'),
    E('g3','Kreuzheben (Trap-Bar)','kg',3,5,5,180,'Technik vorher zeigen lassen'),
    E('g4','Split Squats','kg',3,8,8,120,'Mit Maximal Gewicht',{per:'Bein'}),
    E('g5','Hip Thrust','kg',3,8,10,120)]},
-  {id:'spr',name:'Sprungkraft & Explosivität',color:'#ffd23f',dur:'30–40 Min',ex:[
+  {id:'spr',name:'Sprungkraft & Explosivität',short:'Sprung',color:'#ffd23f',dur:'30–40 Min',ex:[
    E('s1','Seilspringen','time',2,30,30,60,'Zum Aufwärmen'),
    E('s2','Pogo-Sprünge','reps',2,10,10,105,'Kurzer Bodenkontakt, Knie fast gestreckt'),
    E('s3','Skater Jumps','reps',2,10,10,105,'Landung 2 Sek. halten'),
    E('s4','Einbeiniger Sprung aus 1–3 Schritten Anlauf','reps',2,3,3,105,'Wie beim Sprungwurf, beide Beine trainieren',{per:'Bein'}),
    E('s5','Sprints über 10 m','sprint',4,null,null,120,'Volle Pause dazwischen'),
    E('s6','Splitsquat Fast Feet','reps',3,15,15,90,'Schnelle Bewegung',{per:'Seite'})]},
-  {id:'stab',name:'Stabilität',color:'#2ed3b7',dur:'20–25 Min · 2 Runden',ex:[
+  {id:'stab',name:'Stabilität',short:'Stabi',color:'#2ed3b7',dur:'20–25 Min · 2 Runden',ex:[
    E('b1','Nordic Hamstring Curl','reps',2,4,6,40,'Langsam nach vorne ablassen'),
    E('b2','Copenhagen Plank (Knie auf der Bank)','time',2,20,20,40,'Schützt die Leiste',{per:'Seite'}),
    E('b3','Unterarmstütz','time',2,30,45,40),
@@ -318,7 +331,9 @@ const DEF={v:1,
  modeDefault:'sat',weekModes:{},
  settings:{step:2.5,weekGoal:6,sound:true}
 };
-const ACT={team:{name:'Mannschaftstraining',color:'#a78bfa',min:90},game:{name:'Spiel',color:'#3ddc84',min:60}};
+const ACT={team:{name:'Mannschaftstraining',short:'Team',color:'#a78bfa',min:90},game:{name:'Spiel',short:'Spiel',color:'#3ddc84',min:60}};
+const SHORT={push:'Push',pull:'Pull',ges:'Kraft',spr:'Sprung',stab:'Stabi'};
+const autoShort=n=>String(n||'Einheit').split(/[\s&(,]/).filter(Boolean)[0].slice(0,8);
 const MODES=[['sat','Spiel Sa'],['sun','Spiel So'],['none','Kein Spiel']];
 const COLORS=['#ff7a45','#4c8dff','#ff4d6d','#ffd23f','#2ed3b7','#a78bfa','#3ddc84','#f472b6','#94a3b8'];
 const RULES=[
@@ -341,7 +356,7 @@ const S={db:null,uid:null,mock:false,cfg:clone(DEF),cfgReady:false,connected:fal
 function normCfg(d){
  const c=clone(d||{}),D=clone(DEF);
  if(!Array.isArray(c.templates))c.templates=D.templates;
- c.templates=c.templates.filter(t=>t&&t.id).map(t=>({id:t.id,name:t.name||'Einheit',color:t.color||'#94a3b8',dur:t.dur||'',ex:Array.isArray(t.ex)?t.ex.filter(Boolean).map(x=>Object.assign({id:uid8(),name:'Übung',kind:'kg',sets:3,min:null,max:null,rest:90,note:'',per:'',skipLight:false},x)):[]}));
+ c.templates=c.templates.filter(t=>t&&t.id).map(t=>({id:t.id,name:t.name||'Einheit',short:t.short||SHORT[t.id]||autoShort(t.name),color:t.color||'#94a3b8',dur:t.dur||'',ex:Array.isArray(t.ex)?t.ex.filter(Boolean).map(x=>Object.assign({id:uid8(),name:'Übung',kind:'kg',sets:3,min:null,max:null,rest:90,note:'',per:'',skipLight:false},x)):[]}));
  if(!c.sched||typeof c.sched!=='object')c.sched=D.sched;
  for(const [m] of MODES){if(!c.sched[m])c.sched[m]=D.sched[m];for(let i=0;i<7;i++)if(!Array.isArray(c.sched[m]['d'+i]))c.sched[m]['d'+i]=[]}
  if(!c.weekModes||typeof c.weekModes!=='object')c.weekModes={};
@@ -522,7 +537,7 @@ function vHeute(){
  if(!plan.length)h+='<p class="sub">Kein Training geplant. Erholung zählt genauso.</p>';
  for(const it of plan){
   const done=todays.find(w=>w.tid===it.t);const t=tpl(it.t);
-  const info=ACT[it.t]?'':(t?(t.dur?t.dur+' · ':'')+t.ex.filter(e=>!(it.light&&e.skipLight)).length+' Übungen':'');
+  const info=ACT[it.t]?(done&&it.t==='game'?gameLine(done):''):(t?(t.dur?t.dur+' · ':'')+t.ex.filter(e=>!(it.light&&e.skipLight)).length+' Übungen':'');
   let act;
   if(done)act='<button class="done-tag" data-a="wopen" data-id="'+esc(done.id)+'">'+IC.check+'Erledigt</button>';
   else if(ACT[it.t])act='<button class="btn sm" data-a="act" data-t="'+it.t+'" data-d="'+tk+'">Eintragen</button>';
@@ -530,7 +545,7 @@ function vHeute(){
   h+='<div class="item"><i class="bar" style="background:'+esc(colorOf(it.t))+'"></i><div class="grow"><div class="nm">'+esc(itemName(it))+'</div>'+(info?'<div class="sub">'+esc(info)+'</div>':'')+(it.light?'<div class="sub">Ein Satz weniger, ohne Box Jumps</div>':'')+'</div>'+act+'</div>';
  }
  const extra=todays.filter(w=>!plan.some(it=>it.t===w.tid));
- for(const w of extra)h+='<div class="item"><i class="bar" style="background:'+esc(wColor(w))+'"></i><div class="grow"><div class="nm">'+esc(w.name)+'</div><div class="sub">Zusätzlich</div></div><button class="done-tag" data-a="wopen" data-id="'+esc(w.id)+'">'+IC.check+'Erledigt</button></div>';
+ for(const w of extra)h+='<div class="item"><i class="bar" style="background:'+esc(wColor(w))+'"></i><div class="grow"><div class="nm">'+esc(w.name)+'</div><div class="sub">'+esc(w.tid==='game'&&gameLine(w)?gameLine(w):'Zusätzlich')+'</div></div><button class="done-tag" data-a="wopen" data-id="'+esc(w.id)+'">'+IC.check+'Erledigt</button></div>';
  h+='<div class="g2 mt"><button class="btn" data-a="start" data-t="free">Freies Workout</button><button class="btn" data-a="add-day" data-d="'+tk+'">Etwas eintragen</button></div></div>';
  // streaks
  const pct=Math.min(1,st.cur/st.goal),C=2*Math.PI*26;
@@ -543,7 +558,7 @@ function vHeute(){
  for(let i=0;i<7;i++){const d=addDays(mon,i),k=dkey(d);const list=bd.get(k)||[];const planned=k>=tk?openPlanned(d):[];
   h+='<button class="'+(k===tk?'today':'')+'" data-a="goday" data-d="'+k+'"><span class="dl">'+DOW[i]+'</span><span class="dn">'+d.getDate()+'</span>'+dots(list,planned)+'</button>'}
  h+='</div><p class="sub" style="margin-top:10px">Volle Punkte: erledigt · Ringe: noch geplant</p></div>';
- h+=heatmap();
+ h+=heatmap('train')+heatmap('sleep');
  h+=checkin(tk,'Heute eintragen');
  // recent
  const ws=workouts().slice(-5).reverse();
@@ -551,20 +566,60 @@ function vHeute(){
  h+='<details class="card"><summary>Grundregeln & Warnsignale aus deinem Plan</summary><ul>'+RULES.map(r=>'<li>'+esc(r)+'</li>').join('')+'</ul></details>';
  return h;
 }
+const OUT={S:['Sieg','#2fbf71'],U:['Unentschieden','#e9d54a'],N:['Niederlage','#ff5468']};
+function gameScore(w){
+ let us=num(w.us),them=num(w.them);
+ if((us==null||them==null)&&w.result){const m=String(w.result).match(/(\d+)\s*[:\-]\s*(\d+)/);if(m){us=+m[1];them=+m[2]}}
+ return us!=null&&them!=null?{us,them,o:us>them?'S':us<them?'N':'U'}:null;
+}
+function gameLine(w){
+ const s=gameScore(w),p=[];
+ if(s)p.push(OUT[s.o][0]+' '+s.us+':'+s.them);
+ if(w.goals!=null&&w.goals!=='')p.push(w.goals+(w.goals==1?' Tor':' Tore'));
+ if(w.assists!=null&&w.assists!=='')p.push(w.assists+(w.assists==1?' Assist':' Assists'));
+ if(w.opp)p.push('vs '+w.opp);
+ if(!p.length&&w.minutes)p.push(w.minutes+' Min');
+ return p.join(' · ');
+}
+const shortOf=t=>ACT[t]?ACT[t].short:(tpl(t)?tpl(t).short||autoShort(tpl(t).name):(t==='free'?'Frei':'Workout'));
+function calChip(w){
+ if(w.tid==='game'){const s=gameScore(w);if(s)return '<span class="cc" style="background:'+OUT[s.o][1]+'">'+s.o+' '+s.us+':'+s.them+'</span>'}
+ return '<span class="cc" style="background:'+esc(wColor(w))+'">'+esc(shortOf(w.tid))+'</span>';
+}
 function wRow(w){
- const sub=ACT[w.tid]?(w.minutes?w.minutes+' Min':'')+(w.tid==='game'&&w.result?' · '+w.result:'')+(w.tid==='game'&&w.goals!=null&&w.goals!==''?' · '+w.goals+' Tore':''):wSets(w)+' Sätze'+(wVolume(w)?' · '+fmtN(Math.round(wVolume(w)))+' kg':'')+(w.minutes?' · '+w.minutes+' Min':'');
+ const sub=w.tid==='game'?gameLine(w):ACT[w.tid]?(w.minutes?w.minutes+' Min':''):wSets(w)+' Sätze'+(wVolume(w)?' · '+fmtN(Math.round(wVolume(w)))+' kg':'')+(w.minutes?' · '+w.minutes+' Min':'');
  return '<button class="li" data-a="wopen" data-id="'+esc(w.id)+'"><i class="bar" style="background:'+esc(wColor(w))+';height:36px"></i><div class="grow"><b>'+esc(w.name)+'</b><span class="sub">'+esc(fmtShort(w.date)+' · '+sub)+(S.outbox['workouts/'+w.id]?' · wird gespeichert':'')+'</span></div><span class="sub">'+IC.right.replace('<svg','<svg width="18" height="18"')+'</span></button>';
 }
-function heatmap(){
- const N=20,bd=byDate(),tk=todayKey();const start=addDays(monday(new Date()),-7*(N-1));
- let h='<div class="card"><h2>Trainings-Heatmap</h2><div class="hm" style="grid-template-columns:22px repeat('+N+',minmax(0,1fr))"><em></em>';
+const TRAINC=['#20242c','#1d4a37','#1f7a4d','#29b36a','#4ef08f'];
+const SLEEPL=[['#e5484d','unter 6 h'],['#f5a524','6–7 h'],['#e9d54a','7–8 h'],['#2fbf71','8–10 h (Ziel)'],['#4c8dff','über 10 h']];
+function sleepColor(h){if(h==null)return '#20242c';if(h<6)return SLEEPL[0][0];if(h<7)return SLEEPL[1][0];if(h<8)return SLEEPL[2][0];if(h<=10)return SLEEPL[3][0];return SLEEPL[4][0]}
+function heatmap(type){
+ const sleep=type==='sleep',N=16,bd=byDate(),dd=days(),tk=todayKey();const start=addDays(monday(new Date()),-7*(N-1));
+ let h='<div class="card"><div class="row" style="justify-content:space-between;align-items:baseline"><h2 style="margin:0">'+(sleep?'Schlaf-Heatmap':'Trainings-Heatmap')+'</h2><span class="sub">Tag antippen</span></div><div class="hm mt" style="grid-template-columns:22px repeat('+N+',minmax(0,1fr))"><em></em>';
  let lastM=-1;
- for(let c=0;c<N;c++){const m=addDays(start,7*c);const mm=addDays(m,6).getMonth();h+='<em>'+(mm!==lastM?MONS[mm]:'')+'</em>';lastM=mm}
+ for(let c=0;c<N;c++){const mm=addDays(start,7*c+6).getMonth();h+='<em>'+(mm!==lastM?MONS[mm]:'')+'</em>';lastM=mm}
  for(let r=0;r<7;r++){h+='<em>'+(r%2===0?DOW[r]:'')+'</em>';
-  for(let c=0;c<N;c++){const d=addDays(start,7*c+r),k=dkey(d);if(k>tk){h+='<i class="f"></i>';continue}
-   const lv=heatLevel(bd.get(k));h+='<i class="l'+lv+'" title="'+fmtShort(k)+'"></i>'}}
- h+='</div><div class="legend">weniger <i style="background:#20242c"></i><i style="background:#1d4a37"></i><i style="background:#1f7a4d"></i><i style="background:#29b36a"></i><i style="background:#4ef08f"></i> mehr</div></div>';
- return h;
+  for(let c=0;c<N;c++){const k=dkey(addDays(start,7*c+r));if(k>tk){h+='<i class="f"></i>';continue}
+   let col,lab;
+   if(sleep){const s=(dd.get(k)||{}).sleep;col=sleepColor(s);lab=s!=null?fmtN(s)+' Stunden Schlaf':'kein Schlaf eingetragen'}
+   else{const l=bd.get(k)||[];col=TRAINC[heatLevel(l)];lab=l.length?l.length+(l.length>1?' Einträge':' Eintrag'):'kein Training'}
+   h+='<button class="hc'+(k===tk?' td':'')+'" style="background:'+col+'" data-a="hday" data-d="'+k+'" aria-label="'+fmtDate(k)+': '+lab+'"></button>'}}
+ h+='</div>';
+ if(sleep){
+  const avg=n=>{const v=[];for(let i=0;i<n;i++){const s=(dd.get(dkey(addDays(new Date(),-i)))||{}).sleep;if(s!=null)v.push(s)}return v.length?{a:v.reduce((x,y)=>x+y,0)/v.length,n:v.length,ok:v.filter(s=>s>=8&&s<=10).length}:null};
+  const a7=avg(7),a30=avg(30);
+  h+='<div class="sl">'+SLEEPL.map(([c,l])=>'<span><i style="background:'+c+'"></i>'+l+'</span>').join('')+'</div>';
+  h+='<div class="g3 mt"><div><div class="big">'+(a7?fmtN(Math.round(a7.a*10)/10)+' h':'–')+'</div><div class="sub">Ø 7 Tage</div></div><div><div class="big">'+(a30?fmtN(Math.round(a30.a*10)/10)+' h':'–')+'</div><div class="sub">Ø 30 Tage</div></div><div><div class="big">'+(a30?a30.ok+'/'+a30.n:'–')+'</div><div class="sub">Nächte im Ziel</div></div></div>';
+ }else h+='<div class="legend">weniger '+TRAINC.map(c=>'<i style="background:'+c+'"></i>').join('')+' mehr</div>';
+ return h+'</div>';
+}
+function dayInfo(k){
+ const list=byDate().get(k)||[],d=days().get(k)||{},tk=todayKey(),pl=planFor(parseKey(k));
+ let h='<h2>'+fmtDate(k)+'</h2><div class="g3"><div><div class="big">'+list.length+'</div><div class="sub">Einträge</div></div><div><div class="big" style="color:'+(d.sleep!=null?sleepColor(d.sleep):'inherit')+'">'+(d.sleep!=null?fmtN(d.sleep)+' h':'–')+'</div><div class="sub">Schlaf</div></div><div><div class="big">'+(d.weight!=null?fmtN(d.weight):'–')+'</div><div class="sub">kg Gewicht</div></div></div>';
+ if(pl.length)h+='<p class="sub mt">Geplant: '+pl.map(it=>esc(itemName(it))).join(', ')+'</p>';
+ h+='<div class="list mt">'+(list.length?list.map(wRow).join(''):'<div class="empty">Kein Training an diesem Tag.</div>')+'</div>';
+ h+='<div class="g2 mt"><button class="btn" data-a="goday" data-d="'+k+'">Im Kalender öffnen</button>'+(k<=tk?'<button class="btn pri" data-a="add-day" data-d="'+k+'">+ Eintrag</button>':'')+'</div>';
+ openSheet(h);
 }
 function checkin(k,title){
  const d=days().get(k)||{};
@@ -582,7 +637,8 @@ function vKal(){
  const last=new Date(m0.getFullYear(),m0.getMonth()+1,0);const end=addDays(monday(last),6);
  for(let d=first;d<=end;d=addDays(d,1)){const k=dkey(d);const list=bd.get(k)||[];const planned=k>=tk?openPlanned(d):[];
   const cls=[d.getMonth()!==m0.getMonth()?'out':'',k===tk?'today':'',k===S.calSel?'sel':''].join(' ');
-  h+='<button class="'+cls+'" data-a="cal-day" data-d="'+k+'" aria-label="'+fmtDate(k)+'">'+d.getDate()+dots(list.slice(0,4),planned.slice(0,Math.max(0,4-list.length)))+'</button>'}
+  const ch=list.map(calChip).concat(planned.map(it=>{const c=esc(colorOf(it.t));return '<span class="cc pl" style="border-color:'+c+';color:'+c+'">'+esc(shortOf(it.t))+'</span>'}));
+  h+='<button class="'+cls+'" data-a="cal-day" data-d="'+k+'" aria-label="'+fmtDate(k)+(list.length?': '+esc(list.map(w=>w.name).join(', ')):'')+'"><span class="dn2">'+d.getDate()+'</span><span class="ccs">'+ch.slice(0,3).join('')+(ch.length>3?'<span class="more">+'+(ch.length-3)+'</span>':'')+'</span></button>'}
  h+='</div>';
  const inMonth=workouts().filter(w=>parseKey(w.date).getMonth()===m0.getMonth()&&parseKey(w.date).getFullYear()===m0.getFullYear());
  const mins=inMonth.reduce((a,w)=>a+(w.minutes||0),0);
@@ -653,11 +709,37 @@ function vProg(){
  const bw=dd.filter(d=>d.weight!=null).map(d=>({x:parseKey(d.date).getTime(),y:d.weight,k:d.date}));
  CH.weight={pts:bw,color:'#2ed3b7',unit:' kg'};
  h+='<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Körpergewicht</h2><b>'+(bw.length?fmtN(bw[bw.length-1].y)+' kg':'')+'</b></div><div class="chart" id="ch-weight"></div></div>';
+ h+=gameStats(ws);
  // records
  const rec=new Map();
  for(const w of ws)for(const e of w.exercises||[]){const b=bestOf(e,'best');if(b==null)continue;const n=e.name.trim();const r=rec.get(n);if(!r||better(e.kind,b,r.v))rec.set(n,{v:b,kind:e.kind,date:w.date,reps:e.kind==='kg'?Math.max(...(e.sets||[]).filter(s=>s.done&&!s.w&&num(s.kg)===b).map(s=>num(s.reps)||0)):null})}
  h+='<div class="card"><h2>Persönliche Rekorde</h2>'+(rec.size?[...rec].sort((a,b)=>a[0].localeCompare(b[0],'de')).map(([n,r])=>'<div class="kv"><span>'+esc(n)+'</span><b>'+(r.kind==='kg'?fmtN(r.v)+' kg × '+r.reps:r.kind==='reps'?r.v+' Wdh.':fmtN(r.v)+' s')+' <span class="sub">'+fmtShort(r.date)+'</span></b></div>').join(''):'<div class="empty">Noch keine Rekorde.</div>')+'</div>';
  return h;
+}
+function gameStats(ws){
+ const games=ws.filter(w=>w.tid==='game');
+ let h='<div class="card"><h2>Spiele</h2>';
+ if(!games.length)return h+'<div class="empty">Trage Spiele mit Ergebnis und deinen Toren ein, dann siehst du hier Siege, Tore und deine Form.</div></div>';
+ const res=games.map(g=>({g,s:gameScore(g)})).filter(x=>x.s);
+ const cnt={S:0,U:0,N:0};let diff=0;for(const x of res){cnt[x.s.o]++;diff+=x.s.us-x.s.them}
+ const wg=games.filter(g=>g.goals!=null&&g.goals!=='');const tot=wg.reduce((a,g)=>a+(+g.goals||0),0);
+ const ast=games.reduce((a,g)=>a+(+g.assists||0),0);
+ const sh=games.filter(g=>g.shots!=null&&g.goals!=null);const shTot=sh.reduce((a,g)=>a+g.shots,0),shGoals=sh.reduce((a,g)=>a+g.goals,0);
+ h+='<div class="g3"><div><div class="big">'+games.length+'</div><div class="sub">Spiele</div></div><div><div class="big" style="color:#2fbf71">'+cnt.S+'</div><div class="sub">Siege</div></div><div><div class="big">'+(res.length?Math.round(cnt.S/res.length*100)+' %':'–')+'</div><div class="sub">Siegquote</div></div></div>';
+ if(res.length){
+  h+='<div class="wdl mt">'+['S','U','N'].filter(o=>cnt[o]).map(o=>'<i style="flex:'+cnt[o]+';background:'+OUT[o][1]+'">'+cnt[o]+'</i>').join('')+'</div>';
+  h+='<div class="row sub" style="justify-content:space-between;margin-top:6px"><span>'+cnt.S+' Siege · '+cnt.U+' Unentsch. · '+cnt.N+' Niederl.</span><span>Tordiff. '+(diff>0?'+':'')+diff+'</span></div>';
+  h+='<div class="row mt" style="gap:6px"><span class="sub" style="margin-right:4px">Form</span>'+res.slice(-5).map(x=>'<span class="fm" style="background:'+OUT[x.s.o][1]+'" title="'+esc(fmtShort(x.g.date)+' '+x.s.us+':'+x.s.them)+'">'+x.s.o+'</span>').join('')+'<span class="sub" style="margin-left:auto">letzte '+Math.min(5,res.length)+'</span></div>';
+ }
+ h+='<div class="g3 mt"><div><div class="big">'+tot+'</div><div class="sub">Meine Tore</div></div><div><div class="big">'+(wg.length?fmtN(Math.round(tot/wg.length*10)/10):'–')+'</div><div class="sub">Tore pro Spiel</div></div><div><div class="big">'+ast+'</div><div class="sub">Assists</div></div></div>';
+ if(shTot)h+='<p class="sub mt">Wurfquote: <b style="color:var(--ink)">'+Math.round(shGoals/shTot*100)+' %</b> ('+shGoals+' von '+shTot+' Würfen)</p>';
+ let best=null;for(const g of wg)if(!best||+g.goals>+best.goals)best=g;
+ if(best&&+best.goals>0)h+='<p class="sub mt">Bestes Spiel: <b style="color:var(--ink)">'+esc(best.goals)+' Tore</b>'+(best.opp?' gegen '+esc(best.opp):'')+' am '+fmtShort(best.date)+'</p>';
+ const lg=wg.slice(-12);
+ if(lg.length>1){const mx=Math.max(1,...lg.map(g=>+g.goals||0));
+  h+='<p class="sub mt" style="margin-bottom:0">Tore pro Spiel (Farbe = Ergebnis)</p><div class="bars" style="height:120px">'+lg.map(g=>{const s=gameScore(g);return '<div class="bc"><small>'+esc(g.goals)+'</small><div class="stk" style="height:'+((+g.goals||0)/mx*100)+'%"><i style="display:block;flex:1;background:'+(s?OUT[s.o][1]:ACT.game.color)+'"></i></div><span>'+fmtShort(g.date)+'</span></div>'}).join('')+'</div>';
+ }
+ return h+'</div>';
 }
 const chartRO=new ResizeObserver(entries=>{for(const en of entries)drawChart(en.target)});
 function drawChart(el){
@@ -835,7 +917,12 @@ function wSheet(id){
 function actSheet(t,date,ex){
  const a=ACT[t],w=ex||{};
  let h='<h2>'+(ex?a.name+' bearbeiten':a.name+' eintragen')+'</h2><div class="g2"><label class="f"><span>Datum</span><input type="date" id="aDate" value="'+esc(w.date||date)+'" max="'+todayKey()+'"></label><label class="f"><span>Dauer (Min)</span><input id="aMin" inputmode="numeric" value="'+esc(w.minutes!=null?w.minutes:a.min)+'"></label></div>';
- if(t==='game')h+='<div class="g3"><label class="f"><span>Ergebnis</span><input id="aRes" placeholder="28:25" value="'+esc(w.result||'')+'"></label><label class="f"><span>Tore</span><input id="aGoals" inputmode="numeric" value="'+esc(w.goals!=null?w.goals:'')+'"></label><label class="f"><span>Gegner</span><input id="aOpp" value="'+esc(w.opp||'')+'"></label></div>';
+ if(t==='game'){
+  const s=gameScore(w)||{};const v=x=>esc(x!=null&&x!==''?x:'');
+  h+='<label class="f"><span>Gegner</span><input id="aOpp" placeholder="z. B. HSG Musterstadt" value="'+v(w.opp)+'"></label>';
+  h+='<div class="g3"><label class="f"><span>Tore wir</span><input id="aUs" inputmode="numeric" placeholder="30" value="'+v(s.us)+'"></label><label class="f"><span>Tore Gegner</span><input id="aThem" inputmode="numeric" placeholder="28" value="'+v(s.them)+'"></label><label class="f"><span>Ort</span><select id="aVenue">'+[['','–'],['heim','Heim'],['auswaerts','Auswärts']].map(([k,l])=>'<option value="'+k+'"'+((w.venue||'')===k?' selected':'')+'>'+l+'</option>').join('')+'</select></label></div>';
+  h+='<div class="g3"><label class="f"><span>Meine Tore</span><input id="aGoals" inputmode="numeric" value="'+v(w.goals)+'"></label><label class="f"><span>Assists</span><input id="aAst" inputmode="numeric" value="'+v(w.assists)+'"></label><label class="f"><span>Würfe</span><input id="aShots" inputmode="numeric" placeholder="optional" value="'+v(w.shots)+'"></label></div>';
+ }
  h+='<label class="f"><span>Notiz</span><textarea id="aNote" placeholder="Wie lief es?">'+esc(w.note||'')+'</textarea></label>';
  h+='<div class="row mt">'+(ex?'<button class="btn grow danger" data-a="w-del" data-id="'+esc(w.id)+'">Löschen</button>':'<button class="btn grow" data-a="sheet-close">Abbrechen</button>')+'<button class="btn pri grow" data-a="act-save" data-t="'+t+'" data-id="'+esc(w.id||'')+'">Speichern</button></div>';
  openSheet(h);
@@ -858,7 +945,7 @@ function exMenu(i){
 }
 /* plan editing */
 let ED=null;
-function edOpen(id){const t=id?tpl(id):null;ED=t?clone(t):{id:'t'+uid8(),name:'',color:COLORS[7],dur:'',ex:[]};ED._new=!t;drawEd()}
+function edOpen(id){const t=id?tpl(id):null;ED=t?clone(t):{id:'t'+uid8(),name:'',short:'',color:COLORS[7],dur:'',ex:[]};ED._new=!t;drawEd()}
 function edEx(x,i){
  const tl=x.kind==='time'||x.kind==='sprint';
  const inp=(f,label,mode)=>'<label class="f"><span>'+label+'</span><input inputmode="'+(mode||'decimal')+'" data-in="edx" data-i="'+i+'" data-f="'+f+'" value="'+esc(x[f]!=null?(f==='sets'||f==='rest'?x[f]:fmtIn(x[f])):'')+'"></label>';
@@ -869,7 +956,7 @@ function edEx(x,i){
  '<label class="f"><span>Hinweis</span><input data-in="edx" data-i="'+i+'" data-f="note" value="'+esc(x.note||'')+'"></label><label class="cb"><input type="checkbox" data-in="edx" data-i="'+i+'" data-f="skipLight"'+(x.skipLight?' checked':'')+'> Bei leichter Variante weglassen</label></div>';
 }
 function drawEd(){
- openSheet('<h2>'+(ED._new?'Neue Einheit':'Einheit bearbeiten')+'</h2><label class="f"><span>Name</span><input data-in="ed" data-f="name" value="'+esc(ED.name)+'" placeholder="z. B. Oberkörper"></label><label class="f"><span>Dauer / Info</span><input data-in="ed" data-f="dur" value="'+esc(ED.dur||'')+'" placeholder="z. B. ca. 60 Min"></label><div class="f mt"><span class="lbl">Farbe</span><div class="row wrap">'+COLORS.map(c=>'<button class="sw'+(c===ED.color?' on':'')+'" style="background:'+c+'" data-a="ed-color" data-c="'+c+'" aria-label="Farbe wählen"></button>').join('')+'</div></div><h2 class="mt">Übungen</h2>'+
+ openSheet('<h2>'+(ED._new?'Neue Einheit':'Einheit bearbeiten')+'</h2><label class="f"><span>Name</span><input data-in="ed" data-f="name" value="'+esc(ED.name)+'" placeholder="z. B. Oberkörper"></label><label class="f"><span>Kurzname im Kalender (max. 10 Zeichen)</span><input data-in="ed" data-f="short" maxlength="10" value="'+esc(ED.short||'')+'" placeholder="z. B. Kraft"></label><label class="f"><span>Dauer / Info</span><input data-in="ed" data-f="dur" value="'+esc(ED.dur||'')+'" placeholder="z. B. ca. 60 Min"></label><div class="f mt"><span class="lbl">Farbe</span><div class="row wrap">'+COLORS.map(c=>'<button class="sw'+(c===ED.color?' on':'')+'" style="background:'+c+'" data-a="ed-color" data-c="'+c+'" aria-label="Farbe wählen"></button>').join('')+'</div></div><h2 class="mt">Übungen</h2>'+
  (ED.ex.length?ED.ex.map(edEx).join(''):'<p class="sub">Noch keine Übungen.</p>')+
  '<button class="btn full" data-a="ed-add">+ Übung</button><div class="row mt"><button class="btn grow" data-a="sheet-close">Abbrechen</button><button class="btn pri grow" data-a="ed-save">Speichern</button></div>'+(ED._new?'':'<button class="btn full danger" data-a="ed-del">Einheit löschen</button>'));
 }
@@ -896,10 +983,18 @@ const A={
   const t=b.dataset.t,id=b.dataset.id||uid8();const old=all('workouts').get(id)||{};
   let date=$('#aDate').value||todayKey();if(date>todayKey())date=todayKey();
   const w={id,tid:t,name:ACT[t].name,date,start:old.start&&old.date===date?old.start:(date===todayKey()?Date.now():parseKey(date).getTime()+18*36e5),minutes:Math.max(0,Math.round(num($('#aMin').value)||0)),note:$('#aNote').value.trim(),v:1};
-  if(t==='game'){w.result=$('#aRes').value.trim();const g=num($('#aGoals').value);w.goals=g==null?null:Math.round(g);w.opp=$('#aOpp').value.trim()}
-  put('workouts',id,w);closeSheet();render(true);toast(ACT[t].name+' gespeichert');
+  if(t==='game'){
+   const n=sel=>{const x=num($(sel).value);return x==null||x<0?null:Math.round(x)};
+   w.us=n('#aUs');w.them=n('#aThem');w.goals=n('#aGoals');w.assists=n('#aAst');w.shots=n('#aShots');
+   if(w.shots!=null&&w.goals!=null&&w.shots<w.goals){toast('Würfe können nicht weniger als Tore sein');return}
+   w.opp=$('#aOpp').value.trim();w.venue=$('#aVenue').value;
+   w.result=w.us!=null&&w.them!=null?w.us+':'+w.them:'';
+  }
+  put('workouts',id,w);closeSheet();render(true);
+  const gs=t==='game'?gameScore(w):null;toast(gs?(gs.o==='S'?'Sieg gespeichert!':gs.o==='U'?'Unentschieden gespeichert':'Niederlage gespeichert – nächstes Mal!'):ACT[t].name+' gespeichert');
  },
  'add-day':b=>addDaySheet(b.dataset.d),
+ hday:b=>dayInfo(b.dataset.d),
  wopen:b=>wSheet(b.dataset.id),
  'w-edit':b=>{const w=all('workouts').get(b.dataset.id);if(w)editWorkout(w)},
  'w-del':async b=>{const w=all('workouts').get(b.dataset.id);if(!w)return;if(!await ask(w.name+' vom '+fmtShort(w.date)+' wirklich löschen? Das kann nicht rückgängig gemacht werden.','Löschen',true))return;del('workouts',w.id);closeSheet();render(true);toast('Gelöscht')},
@@ -965,7 +1060,7 @@ const A={
  'edx-down':b=>{const i=+b.dataset.i;if(i<ED.ex.length-1){[ED.ex[i+1],ED.ex[i]]=[ED.ex[i],ED.ex[i+1]];drawEd()}},
  'edx-del':b=>{ED.ex.splice(+b.dataset.i,1);drawEd()},
  'ed-save':()=>{
-  const t=clone(ED);delete t._new;t.name=String(t.name||'').trim();
+  const t=clone(ED);delete t._new;t.name=String(t.name||'').trim();t.short=String(t.short||'').trim().slice(0,10)||autoShort(t.name);
   if(!t.name){toast('Bitte einen Namen eingeben');return}
   t.ex=t.ex.filter(x=>String(x.name||'').trim()).map(x=>Object.assign(x,{name:x.name.trim()}));
   for(const x of t.ex){if(x.min!=null&&x.max!=null&&x.max<x.min){const m=x.min;x.min=x.max;x.max=m}if(x.min==null&&x.max!=null)x.min=x.max}
