@@ -133,7 +133,16 @@ label.f>span,.lbl{display:block;font-size:13px;color:var(--mute);margin-bottom:4
 .wc.pick{outline:2px solid #fff;outline-offset:1px;background:#ffffff1f}
 .wc.ghosted{opacity:.3}
 .wghost{position:fixed;z-index:120;pointer-events:none;transform:translate(-50%,-70%) scale(1.25);box-shadow:0 10px 24px rgba(0,0,0,.6);background:var(--card)!important}
+.wphint.col{display:block}
+.wc.xtra{border-style:dotted}
+.wadd{display:block;text-align:center;font-size:15px;font-weight:700;color:var(--mute);border-radius:6px;border:1.5px dashed #2f3540;line-height:20px;margin-top:auto}
 .wphint{display:flex;align-items:center;gap:8px;background:#15223a;border:1px solid #2d4466;border-radius:12px;padding:8px 10px;margin-top:10px;font-size:13px}
+.hmm:not(.z) .hc,.hmm:not(.z) i{border-radius:3px}
+.hmm:not(.z){gap:2px}
+.hmm .ml{white-space:nowrap;overflow:hidden;font-weight:700;color:#aab2bf}
+.hmm .ml b{color:var(--ink);margin-left:3px;font-weight:800}
+.hm i.fu{background:transparent;box-shadow:inset 0 0 0 1px #262b33}
+.hzz .hm>em.dl:first-child{line-height:14px}
 .hzz{overflow-x:auto;position:relative;margin:12px -4px 4px;padding:4px 4px 8px;-webkit-overflow-scrolling:touch}
 .hzz .hm{position:relative;width:max-content}
 .hzz .hc{position:relative;width:34px;height:34px}
@@ -569,17 +578,19 @@ function basePlan(date){
 /* Verschieben: einmalige Änderung für einen Tag, der Wochenplan bleibt gleich */
 const moves=()=>Array.isArray(S.cfg.moves)?S.cfg.moves:[];
 const sameIt=(a,b)=>a.t===b.t&&!!a.light===!!b.light;
+const extras=()=>Array.isArray(S.cfg.extra)?S.cfg.extra:[];
 function planFor(date){
  const k=dkey(date),mv=moves();
  const valid=m=>{if(m.sp){const e=spGet(m.sp);return !!e&&e.date===m.from}return !!(tpl(m.t)||ACT[m.t])&&basePlan(parseKey(m.from)).some(it=>!it.sp&&sameIt(it,m))};
  let items=basePlan(date).filter(it=>it.sp?!mv.some(m=>m.sp===it.sp&&m.from===k&&valid(m)):!mv.some(m=>!m.sp&&m.from===k&&sameIt(m,it)&&valid(m)));
- for(const m of mv)if(m.to===k&&m.from!==k&&valid(m))items.push(m.sp?{t:m.t,sp:m.sp,mv:m.id,from:m.from}:{t:m.t,light:!!m.light,mv:m.id,from:m.from});
+ for(const m of mv)if(m.to&&m.to===k&&m.from!==k&&valid(m))items.push(m.sp?{t:m.t,sp:m.sp,mv:m.id,from:m.from}:{t:m.t,light:!!m.light,mv:m.id,from:m.from});
+ for(const e of extras())if(e.date===k&&(tpl(e.t)||ACT[e.t]))items.push({t:e.t,light:!!e.light,ex:e.id});
  return items;
 }
 let MV=null;
-function moveSheet(from,t,light,mvId,sp){
+function moveSheet(from,t,light,mvId,sp,ex){
  const m=mvId?moves().find(x=>x.id===mvId):null;const orig=m?m.from:from,cur=from;
- MV={orig,cur,t,light:!!light,id:mvId||null,sp:sp||null};
+ MV={orig,cur,t,light:!!light,id:mvId||null,sp:sp||null,ex:ex||null};
  const tk=todayKey();let h='<h2>'+esc(itemName({t,light,sp}))+' verschieben</h2><p class="sub">Gilt nur dieses eine Mal. Dein Wochenplan bleibt gleich.</p><div class="list">';
  for(let i=0;i<14;i++){const d=addDays(parseKey(tk),i),k=dkey(d);if(k===cur)continue;
   const pl=planFor(d);
@@ -590,7 +601,7 @@ function moveSheet(from,t,light,mvId,sp){
 }
 function mvBtn(k,it){
  if(!ACT[it.t]&&!tpl(it.t))return '';
- return '<button class="ib" data-a="mv-open" data-d="'+k+'" data-t="'+esc(it.t)+'" data-l="'+(it.light?1:0)+'"'+(it.mv?' data-mv="'+esc(it.mv)+'"':'')+(it.sp?' data-sp="'+esc(it.sp)+'"':'')+' aria-label="'+esc(itemName(it))+' auf einen anderen Tag verschieben" title="Verschieben">'+IC.move+'</button>';
+ return '<button class="ib" data-a="mv-open" data-d="'+k+'" data-t="'+esc(it.t)+'" data-l="'+(it.light?1:0)+'"'+(it.mv?' data-mv="'+esc(it.mv)+'"':'')+(it.sp?' data-sp="'+esc(it.sp)+'"':'')+(it.ex?' data-ex="'+esc(it.ex)+'"':'')+' aria-label="'+esc(itemName(it))+' auf einen anderen Tag verschieben" title="Verschieben">'+IC.move+'</button>';
 }
 const itemName=it=>{if(it.sp){const e=spGet(it.sp);if(e)return spLabel(e)}return nameOf(it.t)+(it.light?' (leicht)':'')};
 const fields=k=>k==='kg'?['kg','reps']:k==='reps'?['reps']:['sec'];
@@ -663,7 +674,8 @@ function openSheet(html){const w=$('#sheetWrap'),s=$('#sheet');const keep=!w.hid
 function closeSheet(){$('#sheetWrap').hidden=true;$('#sheet').innerHTML=''}
 function ask(msg,ok,danger){return new Promise(res=>{const d=$('#dlg');d.innerHTML='<div class="dbox"><p>'+esc(msg)+'</p><div class="row"><button class="btn grow" data-r="0">Abbrechen</button><button class="btn grow '+(danger?'dangerf':'pri')+'" data-r="1">'+esc(ok||'OK')+'</button></div></div>';d.hidden=false;d.onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;d.hidden=true;d.onclick=null;res(b.dataset.r==='1')}})}
 function dots(list,planned){return '<div class="ds">'+list.map(w=>'<i class="dot" style="background:'+esc(wColor(w))+'"></i>').join('')+(planned||[]).map(it=>'<i class="dot plan" style="border-color:'+esc(colorOf(it.t))+'"></i>').join('')+'</div>'}
-function openPlanned(date){const pl=planFor(date);const done=byDate().get(dkey(date))||[];return pl.filter(it=>!done.some(w=>w.tid===it.t))}
+function matchDone(pl,done){const used=new Set();return pl.map(it=>{const w=done.find(w=>w.tid===it.t&&!used.has(w.id));if(w)used.add(w.id);return w||null})}
+function openPlanned(date){const pl=planFor(date),dn=matchDone(pl,byDate().get(dkey(date))||[]);return pl.filter((it,i)=>!dn[i])}
 
 /* ---------- render ---------- */
 function render(force){
@@ -704,8 +716,9 @@ function vHeute(){
  // hero
  h+='<div class="card hero"><h2>Heute geplant</h2>';
  if(!plan.length)h+='<p class="sub">Kein Training geplant. Erholung zählt genauso.</p>';
- for(const it of plan){
-  const done=todays.find(w=>w.tid===it.t);const t=tpl(it.t);
+ const dnm=matchDone(plan,todays);
+ for(const [pi,it] of plan.entries()){
+  const done=dnm[pi];const t=tpl(it.t);
   const spe=it.sp?spGet(it.sp):null;
   const info=ACT[it.t]?(done&&it.t==='game'?gameLine(done):spe?spInfo(spe):''):(t?(t.dur?t.dur+' · ':'')+t.ex.filter(e=>!(it.light&&e.skipLight)).length+' Übungen':'');
   let act;
@@ -760,31 +773,60 @@ function spPlanCard(){
  return h+'</div>';
 }
 /* Wochenplaner: Einheit antippen + Tag antippen, oder hinüberziehen */
+const pkOf=c=>({d:c.d,t:c.t,light:c.l==='1',mv:c.mv||null,sp:c.sp||null,ex:c.ex||null});
+const samePk=(a,b)=>!!a&&!!b&&a.d===b.d&&a.t===b.t&&!!a.light===!!b.light&&(a.sp||'')===(b.sp||'')&&(a.ex||'')===(b.ex||'')&&(a.mv||'')===(b.mv||'');
 function weekPlanner(st){
- const tk=todayKey(),off=S.wpOff||0,mon=addDays(monday(new Date()),7*off),bd=byDate(),pk=S.pick,minK=dkey(addDays(monday(new Date()),0));
+ const tk=todayKey(),off=S.wpOff||0,mon=addDays(monday(new Date()),7*off),bd=byDate(),pk=S.pick,minK=dkey(monday(new Date())),copy=S.pickMode==='copy';
  let h='<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">'+(off?'Nächste Woche':'Diese Woche')+'</h2><div class="row" style="gap:6px"><span class="sub">Rekord: '+st.best+' Tage</span><button class="ib" data-a="wp-week" data-o="'+(off?0:1)+'" aria-label="'+(off?'Diese Woche zeigen':'Nächste Woche zeigen')+'">'+(off?IC.left:IC.right)+'</button></div></div>';
- if(pk)h+='<div class="wphint"><span class="grow"><b>'+esc(itemName(pk))+'</b> verschieben: tippe auf den neuen Tag</span><button class="btn sm" data-a="wp-cancel">Abbrechen</button></div>';
+ if(pk)h+='<div class="wphint col"><div><b>'+esc(itemName(pk))+'</b> – was möchtest du tun?</div><div class="seg" style="margin:8px 0 6px"><button class="'+(copy?'':'on')+'" data-a="wp-mode" data-m="move">Verschieben</button><button class="'+(copy?'on':'')+'" data-a="wp-mode" data-m="copy">Kopieren</button></div><div class="sub" style="color:#c9d6ea">'+(copy?'Tippe auf einen Tag, an dem die Einheit <b>zusätzlich</b> stattfinden soll.':'Tippe auf den neuen Tag.')+'</div><div class="row mt" style="gap:6px"><button class="btn sm danger grow" data-a="wp-del">Entfernen</button><button class="btn sm grow" data-a="wp-cancel">Fertig</button></div></div>';
+ else if(S.undo)h+='<div class="wphint"><span class="grow">'+esc(S.undo.label)+'</span><button class="btn sm" data-a="wp-undo">Rückgängig</button></div>';
  h+='<div class="wp'+(pk?' picking':'')+'">';
  for(let i=0;i<7;i++){const d=addDays(mon,i),k=dkey(d),list=bd.get(k)||[],past=k<tk;
   const open=k>=minK?openPlanned(d):[];
   let ch=list.map(w=>{const c=wColor(w);return '<span class="wc'+(lum(c)>.55?'':' lt')+'" style="background:'+esc(c)+'" title="'+esc(w.name)+' (erledigt)">'+esc(shortOf(w.tid))+'</span>'}).join('');
-  ch+=open.map(it=>{const c=esc(colorOf(it.t)),mov=!!(ACT[it.t]||tpl(it.t));const isPk=pk&&pk.d===k&&pk.t===it.t&&!!pk.light===!!it.light&&(pk.sp||'')===(it.sp||'');
-   return '<span class="wc pl'+(mov?' drag':'')+(past?' miss':'')+(isPk?' pick':'')+'" style="border-color:'+c+';color:'+c+'"'+(mov?' data-chip="1" data-d="'+k+'" data-t="'+esc(it.t)+'" data-l="'+(it.light?1:0)+'"'+(it.mv?' data-mv="'+esc(it.mv)+'"':'')+(it.sp?' data-sp="'+esc(it.sp)+'"':''):'')+' title="'+esc(itemName(it))+'">'+esc(shortOf(it.t))+(it.light?' L':'')+'</span>'}).join('');
-  h+='<div class="wcol'+(k===tk?' today':'')+(past?' past':'')+(pk&&!past&&k!==pk.d?' ok':'')+'" data-a="wp-day" data-d="'+k+'"><span class="dl">'+DOW[i]+'</span><span class="dn">'+d.getDate()+'</span>'+ch+'</div>'}
- h+='</div><p class="sub" style="margin-top:10px">'+(pk?'Oder mit dem Pfeil oben zur nächsten Woche wechseln.':'<b style="color:var(--ink)">Verschieben:</b> Einheit antippen, dann den neuen Tag. Oder mit dem Finger rüberziehen.<br>Ausgefüllt = erledigt · Umrandet = geplant')+'</p></div>';
+  ch+=open.map(it=>{const c=esc(colorOf(it.t)),mov=!!(ACT[it.t]||tpl(it.t));const me={d:k,t:it.t,light:!!it.light,sp:it.sp||null,ex:it.ex||null,mv:it.mv||null};const isPk=samePk(pk,me);
+   return '<span class="wc pl'+(mov?' drag':'')+(past?' miss':'')+(isPk?' pick':'')+(it.ex?' xtra':'')+'" style="border-color:'+c+';color:'+c+'"'+(mov?' data-chip="1" data-d="'+k+'" data-t="'+esc(it.t)+'" data-l="'+(it.light?1:0)+'"'+(it.mv?' data-mv="'+esc(it.mv)+'"':'')+(it.sp?' data-sp="'+esc(it.sp)+'"':'')+(it.ex?' data-ex="'+esc(it.ex)+'"':''):'')+' title="'+esc(itemName(it))+'">'+esc(shortOf(it.t))+(it.light?' L':'')+'</span>'}).join('');
+  if(!past&&!pk)ch+='<span class="wadd" data-a="wp-add" data-d="'+k+'" aria-label="Einheit am '+fmtDate(k)+' hinzufügen">+</span>';
+  h+='<div class="wcol'+(k===tk?' today':'')+(past?' past':'')+(pk&&!past&&(copy||k!==pk.d)?' ok':'')+'" data-a="wp-day" data-d="'+k+'"><span class="dl">'+DOW[i]+'</span><span class="dn">'+d.getDate()+'</span>'+ch+'</div>'}
+ h+='</div><p class="sub" style="margin-top:10px">'+(pk?'Mit dem Pfeil oben kommst du zur nächsten Woche.':'<b style="color:var(--ink)">Einheit antippen:</b> verschieben, kopieren oder entfernen. Ziehen mit dem Finger verschiebt. <b style="color:var(--ink)">+</b> fügt eine Einheit hinzu.<br>Ausgefüllt = erledigt · Umrandet = geplant')+'</p></div>';
  return h;
 }
-function moveItem(from,t,light,mvId,to,sp){
- const m=mvId?moves().find(x=>x.id===mvId):null,orig=m?m.from:from;sp=sp||(m&&m.sp)||null;
- S.pick=null;
- if(to===from){render(true);return false}
- if(to<todayKey()){toast('Nur auf heute oder später verschieben');render(true);return false}
- const lim=dkey(addDays(new Date(),-60));
- const mv=moves().filter(x=>x.id!==mvId&&x.to>=lim);
- if(to!==orig)mv.push(sp?{id:mvId||uid8(),t,sp,from:orig,to}:{id:mvId||uid8(),t,light:!!light,from:orig,to});
- S.cfg.moves=mv;
- if(saveCfg()){render(true);toast(itemName({t,light,sp})+' liegt jetzt am '+fmtDate(to))}
+function snapUndo(label){S.undo={label,moves:clone(moves()),extra:clone(extras())}}
+function pruneLists(){const lim=dkey(addDays(new Date(),-60));S.cfg.moves=moves().filter(x=>(x.to||x.from)>=lim);S.cfg.extra=extras().filter(x=>x.date>=lim)}
+function moveItem(p,to){
+ S.pick=null;S.undo=null;
+ if(to===p.d){render(true);return false}
+ if(to<todayKey()){toast('Nur auf heute oder später');render(true);return false}
+ const name=itemName(p);snapUndo(name+' liegt jetzt am '+fmtShort(to));
+ if(p.ex){S.cfg.extra=extras().map(x=>x.id===p.ex?Object.assign({},x,{date:to}):x)}
+ else{
+  const m=p.mv?moves().find(x=>x.id===p.mv):null,orig=m?m.from:p.d,sp=p.sp||(m&&m.sp)||null;
+  const mv=moves().filter(x=>x.id!==p.mv);
+  if(to!==orig)mv.push(sp?{id:p.mv||uid8(),t:p.t,sp,from:orig,to}:{id:p.mv||uid8(),t:p.t,light:!!p.light,from:orig,to});
+  S.cfg.moves=mv;
+ }
+ pruneLists();if(saveCfg())render(true);
  return true;
+}
+function copyItem(p,to){
+ if(to<todayKey()){toast('Nur auf heute oder später');return false}
+ snapUndo(itemName({t:p.t,light:p.light})+' zusätzlich am '+fmtShort(to));
+ S.cfg.extra=extras().concat([{id:uid8(),t:p.t,light:!!p.light,date:to}]);
+ pruneLists();if(saveCfg()){render(true);toast(itemName({t:p.t,light:p.light})+' kopiert auf '+fmtDate(to))}
+ return true;
+}
+function removeItem(p){
+ S.pick=null;const name=itemName(p);snapUndo(name+' am '+fmtShort(p.d)+' entfernt');
+ if(p.ex)S.cfg.extra=extras().filter(x=>x.id!==p.ex);
+ else if(p.mv)S.cfg.moves=moves().map(x=>x.id===p.mv?Object.assign({},x,{to:''}):x);
+ else S.cfg.moves=moves().concat([p.sp?{id:uid8(),t:p.t,sp:p.sp,from:p.d,to:''}:{id:uid8(),t:p.t,light:!!p.light,from:p.d,to:''}]);
+ pruneLists();if(saveCfg())render(true);
+}
+function addPlanSheet(k){
+ let h='<h2>Einheit hinzufügen</h2><p class="sub">'+fmtDate(k)+' · zusätzlich zu dem, was schon geplant ist</p><div class="list">';
+ const opts=[...S.cfg.templates.map(t=>({t:t.id,name:t.name,color:t.color,l:0})),...(tpl('ges')?[{t:'ges',name:nameOf('ges')+' (leicht)',color:colorOf('ges'),l:1}]:[]),...Object.entries(ACT).map(([t,a])=>({t,name:a.name,color:a.color,l:0}))];
+ for(const o of opts)h+='<button class="li" data-a="wp-add-do" data-d="'+k+'" data-t="'+esc(o.t)+'" data-l="'+o.l+'"><i class="bar" style="background:'+esc(o.color)+';height:30px"></i><div class="grow"><b>'+esc(o.name)+'</b></div></button>';
+ openSheet(h+'</div><button class="btn full mt" data-a="sheet-close">Abbrechen</button>');
 }
 /* Ziehen mit dem Finger */
 let DRG=null;
@@ -805,11 +847,11 @@ document.addEventListener('pointermove',e=>{
 function endDrag(e,cancel){
  if(!DRG||(e&&e.pointerId!==DRG.id))return;const d=DRG;DRG=null;
  if(!d.on){ // kurzer Tipp = auswählen
-  S.wpDragT=Date.now();const c=d.c.dataset;if(S.pick&&S.pick.d===c.d&&S.pick.t===c.t&&(S.pick.sp||'')===(c.sp||'')){S.pick=null}else S.pick={d:c.d,t:c.t,light:c.l==='1',mv:c.mv||null,sp:c.sp||null};
+  S.wpDragT=Date.now();const p=pkOf(d.c.dataset);if(samePk(S.pick,p)){S.pick=null}else{S.pick=p;S.pickMode='move';S.undo=null}
   render(true);return}
  S.wpDragT=Date.now();d.g&&d.g.remove();d.hov&&d.hov.classList.remove('hov');
  const c=d.c.dataset;
- if(!cancel&&d.hov&&!d.hov.classList.contains('past'))moveItem(c.d,c.t,c.l==='1',c.mv||null,d.hov.dataset.d,c.sp||null);else{S.pick=null;render(true)}
+ if(!cancel&&d.hov&&!d.hov.classList.contains('past'))moveItem(pkOf(c),d.hov.dataset.d);else{S.pick=null;render(true)}
 }
 document.addEventListener('pointerup',e=>endDrag(e,false));
 document.addEventListener('pointercancel',e=>endDrag(e,true));
@@ -840,18 +882,40 @@ function wRow(w){
 const TRAINC=['#20242c','#1d4a37','#1f7a4d','#29b36a','#4ef08f'];
 const SLEEPL=[['#e5484d','unter 6 h'],['#f5a524','6–7 h'],['#e9d54a','7–8 h'],['#2fbf71','8–10 h (Ziel)'],['#4c8dff','über 10 h']];
 function sleepColor(h){if(h==null)return '#20242c';if(h<6)return SLEEPL[0][0];if(h<7)return SLEEPL[1][0];if(h<8)return SLEEPL[2][0];if(h<=10)return SLEEPL[3][0];return SLEEPL[4][0]}
+/* Heatmap nach Monaten: jeder Monat ein eigener Block */
+function hmGrid(type,nM,zoom){
+ const sleep=type==='sleep',bd=byDate(),dd=days(),tk=todayKey(),now=new Date();
+ const ms=[];
+ for(let i=nM-1;i>=0;i--){const f=new Date(now.getFullYear(),now.getMonth()-i,1),l=new Date(f.getFullYear(),f.getMonth()+1,0),st=monday(f);ms.push({f,l,st,wk:Math.round((monday(l)-st)/(7*864e5))+1,n:0,sl:[]})}
+ // Werte pro Monat vorab
+ let tot=0;const sl=[];
+ for(const m of ms)for(let d=new Date(m.f);d<=m.l;d=addDays(d,1)){const k=dkey(d);if(k>tk)break;
+  if(sleep){const v=(dd.get(k)||{}).sleep;if(v!=null){m.sl.push(v);sl.push(v)}}else{const n=(bd.get(k)||[]).length;m.n+=n;tot+=n}}
+ const cell=zoom?'34px':'minmax(0,1fr)',gap=zoom?'14px':'6px';
+ const cols=[zoom?'24px':'18px'];ms.forEach((m,i)=>{cols.push('repeat('+m.wk+','+cell+')');if(i<ms.length-1)cols.push(gap)});
+ let h='<div class="hm hmm'+(zoom?' z':'')+'" style="grid-template-columns:'+cols.join(' ')+(zoom?';gap:4px':'')+'"><em class="dl"></em>';
+ ms.forEach((m,i)=>{
+  let lab=MONS[m.f.getMonth()];
+  if(zoom)lab+=' <b>'+(sleep?(m.sl.length?'Ø '+fmtN(Math.round(m.sl.reduce((a,b)=>a+b,0)/m.sl.length*10)/10)+' h':''):m.n)+'</b>';
+  h+='<em class="ml" style="grid-column:span '+m.wk+'">'+lab+'</em>'+(i<ms.length-1?'<em></em>':'')});
+ for(let r=0;r<7;r++){
+  h+='<em class="dl">'+(zoom||r%2===0?DOW[r]:'')+'</em>';
+  ms.forEach((m,i)=>{
+   for(let c=0;c<m.wk;c++){const d=addDays(m.st,7*c+r),k=dkey(d);
+    if(d.getMonth()!==m.f.getMonth()){h+='<i class="f"></i>';continue}
+    if(k>tk){h+='<i class="fu"></i>';continue}
+    let col,lab;
+    if(sleep){const v=(dd.get(k)||{}).sleep;col=sleepColor(v);lab=v!=null?fmtN(v)+' Stunden Schlaf':'kein Schlaf eingetragen'}
+    else{const l=bd.get(k)||[];col=TRAINC[heatLevel(l)];lab=l.length?l.map(w=>w.name).join(', '):'kein Training'}
+    h+=zoom?'<button class="hc'+(k===tk?' td':'')+(k===HZ.sel?' sel':'')+(lum(col)>.55?' dk':'')+'" style="background:'+col+'" data-a="hz-day" data-d="'+k+'" aria-label="'+fmtDate(k)+': '+esc(lab)+'"><small>'+d.getDate()+'</small></button>'
+     :'<button class="hc'+(k===tk?' td':'')+'" style="background:'+col+'" data-a="hzoom" data-type="'+type+'" data-d="'+k+'" aria-label="'+fmtDate(k)+': '+esc(lab)+'. Vergrößern"></button>'}
+   if(i<ms.length-1)h+='<i class="f"></i>'});
+ }
+ return {html:h+'</div>',tot,sl};
+}
 function heatmap(type){
- const sleep=type==='sleep',N=16,bd=byDate(),dd=days(),tk=todayKey();const start=addDays(monday(new Date()),-7*(N-1));
- let h='<div class="card"><div class="row" style="justify-content:space-between;align-items:baseline"><h2 style="margin:0">'+(sleep?'Schlaf-Heatmap':'Trainings-Heatmap')+'</h2><span class="sub">Antippen</span></div><div class="hm mt" style="grid-template-columns:22px repeat('+N+',minmax(0,1fr))"><em></em>';
- let lastM=-1;
- for(let c=0;c<N;c++){const mm=addDays(start,7*c+6).getMonth();h+='<em>'+(mm!==lastM?MONS[mm]:'')+'</em>';lastM=mm}
- for(let r=0;r<7;r++){h+='<em>'+(r%2===0?DOW[r]:'')+'</em>';
-  for(let c=0;c<N;c++){const k=dkey(addDays(start,7*c+r));if(k>tk){h+='<i class="f"></i>';continue}
-   let col,lab;
-   if(sleep){const s=(dd.get(k)||{}).sleep;col=sleepColor(s);lab=s!=null?fmtN(s)+' Stunden Schlaf':'kein Schlaf eingetragen'}
-   else{const l=bd.get(k)||[];col=TRAINC[heatLevel(l)];lab=l.length?l.length+(l.length>1?' Einträge':' Eintrag'):'kein Training'}
-   h+='<button class="hc'+(k===tk?' td':'')+'" style="background:'+col+'" data-a="hzoom" data-type="'+type+'" data-d="'+k+'" aria-label="'+fmtDate(k)+': '+lab+'. Vergrößern"></button>'}}
- h+='</div>';
+ const sleep=type==='sleep',dd=days();
+ let h='<div class="card"><div class="row" style="justify-content:space-between;align-items:baseline"><h2 style="margin:0">'+(sleep?'Schlaf-Heatmap':'Trainings-Heatmap')+'</h2><span class="sub">Antippen</span></div><div class="mt">'+hmGrid(type,4,false).html+'</div>';
  if(sleep){
   const avg=n=>{const v=[];for(let i=0;i<n;i++){const s=(dd.get(dkey(addDays(new Date(),-i)))||{}).sleep;if(s!=null)v.push(s)}return v.length?{a:v.reduce((x,y)=>x+y,0)/v.length,n:v.length,ok:v.filter(s=>s>=8&&s<=10).length}:null};
   const a7=avg(7),a30=avg(30);
@@ -864,21 +928,11 @@ function heatmap(type){
 let HZ={type:'train',sel:null,n:8};
 function lum(hex){const n=parseInt(hex.slice(1),16);return(0.299*(n>>16)+0.587*(n>>8&255)+0.114*(n&255))/255}
 function hzSheet(){
- const sleep=HZ.type==='sleep',N=16,bd=byDate(),dd=days(),tk=todayKey();if(!HZ.sel)HZ.sel=tk;
- const start=addDays(monday(new Date()),-7*(N-1));
- let tot=0;const sl=[];
- let g='<div class="hzz" id="hzz"><div class="hm" style="grid-template-columns:24px repeat('+N+',34px);gap:4px"><em class="dl" style="line-height:12px"></em>';
- let lastM=-1;
- for(let c=0;c<N;c++){const mm=addDays(start,7*c+6).getMonth();g+='<em>'+(mm!==lastM?MONS[mm]:'')+'</em>';lastM=mm}
- for(let r=0;r<7;r++){g+='<em class="dl">'+DOW[r]+'</em>';
-  for(let c=0;c<N;c++){const d=addDays(start,7*c+r),k=dkey(d);if(k>tk){g+='<i class="f"></i>';continue}
-   let col,lab;
-   if(sleep){const v=(dd.get(k)||{}).sleep;col=sleepColor(v);lab=v!=null?fmtN(v)+' Stunden Schlaf':'kein Schlaf eingetragen';if(v!=null)sl.push(v)}
-   else{const l=bd.get(k)||[];col=TRAINC[heatLevel(l)];lab=l.length?l.map(w=>w.name).join(', '):'kein Training';tot+=l.length}
-   g+='<button class="hc'+(k===tk?' td':'')+(k===HZ.sel?' sel':'')+(lum(col)>.55?' dk':'')+'" style="background:'+col+'" data-a="hz-day" data-d="'+k+'" aria-label="'+fmtDate(k)+': '+esc(lab)+'"><small>'+d.getDate()+'</small></button>'}}
- g+='</div></div>';
+ const sleep=HZ.type==='sleep';if(!HZ.sel)HZ.sel=todayKey();
+ const G=hmGrid(HZ.type,6,true),tot=G.tot,sl=G.sl;
+ const g='<div class="hzz" id="hzz">'+G.html+'</div>';
  const avg=sl.length?sl.reduce((x,y)=>x+y,0)/sl.length:null;
- let h='<div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2 style="margin:0">'+(sleep?'Schlaf-Heatmap':'Trainings-Heatmap')+'</h2><div class="sub">Letzte 16 Wochen · Tag antippen</div></div>'+
+ let h='<div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2 style="margin:0">'+(sleep?'Schlaf-Heatmap':'Trainings-Heatmap')+'</h2><div class="sub">Letzte 6 Monate · Tag antippen</div></div>'+
   '<div style="text-align:right"><div class="big">'+(sleep?(avg!=null?'Ø '+fmtN(Math.round(avg*10)/10)+' h':'–'):tot)+'</div><div class="sub">'+(sleep?'Schlaf pro Nacht':(tot===1?'Workout':'Workouts')+' gesamt')+'</div></div></div>';
  h+=g;
  h+=sleep?'<div class="sl">'+SLEEPL.map(([c,l])=>'<span><i style="background:'+c+'"></i>'+l+'</span>').join('')+'</div>':'<div class="legend">weniger '+TRAINC.map(c=>'<i style="background:'+c+'"></i>').join('')+' mehr</div>';
@@ -1280,14 +1334,20 @@ const A={
   if(saveCfg()){closeSheet();render(true);toast('Gespeichert')}
  },
  'xa-reset':async b=>{if(!await ask('Name, Farbe, Dauer und Inhalt auf Standard zurücksetzen?','Zurücksetzen'))return;if(S.cfg.act)delete S.cfg.act[b.dataset.t];if(saveCfg()){closeSheet();render(true)}},
- 'mv-open':b=>moveSheet(b.dataset.d,b.dataset.t,b.dataset.l==='1',b.dataset.mv||null,b.dataset.sp||null),
- 'mv-to':b=>{if(!MV)return;const m=MV;MV=null;closeSheet();moveItem(m.cur,m.t,m.light,m.id,b.dataset.d,m.sp)},
+ 'mv-open':b=>moveSheet(b.dataset.d,b.dataset.t,b.dataset.l==='1',b.dataset.mv||null,b.dataset.sp||null,b.dataset.ex||null),
+ 'mv-to':b=>{if(!MV)return;const m=MV;MV=null;closeSheet();moveItem({d:m.cur,t:m.t,light:m.light,mv:m.id,sp:m.sp,ex:m.ex},b.dataset.d)},
  'wp-day':b=>{
   if(Date.now()-(S.wpDragT||0)<500)return;
-  if(S.pick){if(b.classList.contains('past')){toast('Nur auf heute oder später verschieben');return}const p=S.pick;moveItem(p.d,p.t,p.light,p.mv,b.dataset.d,p.sp);return}
+  if(S.pick){if(b.classList.contains('past')){toast('Nur auf heute oder später');return}
+   const p=S.pick;if(S.pickMode==='copy'){copyItem(p,b.dataset.d)}else moveItem(p,b.dataset.d);return}
   dayInfo(b.dataset.d);
  },
  'wp-cancel':()=>{S.pick=null;render(true)},
+ 'wp-mode':b=>{S.pickMode=b.dataset.m;render(true)},
+ 'wp-del':()=>{if(S.pick)removeItem(S.pick)},
+ 'wp-undo':()=>{if(!S.undo)return;S.cfg.moves=S.undo.moves;S.cfg.extra=S.undo.extra;S.undo=null;if(saveCfg()){render(true);toast('Rückgängig gemacht')}},
+ 'wp-add':b=>{if(Date.now()-(S.wpDragT||0)<500)return;addPlanSheet(b.dataset.d)},
+ 'wp-add-do':b=>{const k=b.dataset.d;closeSheet();copyItem({t:b.dataset.t,light:b.dataset.l==='1'},k)},
  'wp-week':b=>{S.wpOff=+b.dataset.o;render(true)},
  'mode-auto':()=>{delete S.cfg.weekModes[dkey(monday(new Date()))];if(saveCfg())render(true)},
  'sp-paste':async()=>{
