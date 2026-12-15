@@ -104,6 +104,19 @@ label.f>span,.lbl{display:block;font-size:13px;color:var(--mute);margin-bottom:4
 .wdl{display:flex;height:24px;border-radius:8px;overflow:hidden;gap:2px}
 .wdl i{display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;color:#0b0d10}
 .fm{width:28px;height:28px;border-radius:8px;display:inline-grid;place-items:center;font-weight:800;font-size:12px;color:#0b0d10}
+.hz{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) 40px;gap:3px;margin-top:8px}
+.hz .h{font-size:10px;color:var(--mute);text-align:center;font-weight:700}
+.hz .wk{grid-column:1/-1;font-size:10px;color:var(--mute);margin:6px 0 0 2px}
+.hz button{height:48px;border-radius:8px;padding:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#f3f5f8;position:relative;overflow:hidden;min-width:0;line-height:1.15}
+.hz button small{position:absolute;top:2px;left:4px;font-size:9px;font-weight:600;opacity:.75}
+.hz button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:6px}
+.hz button.dk{color:#0d1117}
+.hz button.td{box-shadow:inset 0 0 0 2px var(--acc)}
+.hz button.sel{outline:2px solid #fff;outline-offset:1px;z-index:1}
+.hz button:disabled{background:transparent!important;color:#3a404a}
+.hz .sum{font-size:11px;color:#c9ced6;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;line-height:1.1}
+.hz .sum i{font-style:normal;font-size:9px;color:var(--mute);font-weight:600}
+.hzd{background:var(--card2);border-radius:14px;padding:12px;margin-top:12px}
 .hm em{font-style:normal;white-space:nowrap;overflow:visible;line-height:12px}
 .legend{display:flex;gap:4px;align-items:center;font-size:11px;color:var(--mute);justify-content:flex-end;margin-top:8px}
 .legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
@@ -180,7 +193,7 @@ details li{margin:6px 0}
 .sets tr.done td:last-child{border-radius:0 10px 10px 0}
 .sets input{text-align:center;min-height:40px;padding:4px 2px;font-weight:700;background:var(--card2);border-color:transparent}
 .sets tr.done input{background:transparent}
-.sets input::placeholder{color:#5f6775;font-weight:600}
+.sets input::placeholder{color:#7f8899;font-weight:600}
 .chk{width:40px;height:40px;border-radius:10px;background:var(--card2);display:inline-grid;place-items:center;color:var(--mute)}
 .chk svg{width:20px;height:20px}
 tr.done .chk{background:var(--ok);color:#03170b}
@@ -751,7 +764,7 @@ const SLEEPL=[['#e5484d','unter 6 h'],['#f5a524','6–7 h'],['#e9d54a','7–8 h'
 function sleepColor(h){if(h==null)return '#20242c';if(h<6)return SLEEPL[0][0];if(h<7)return SLEEPL[1][0];if(h<8)return SLEEPL[2][0];if(h<=10)return SLEEPL[3][0];return SLEEPL[4][0]}
 function heatmap(type){
  const sleep=type==='sleep',N=16,bd=byDate(),dd=days(),tk=todayKey();const start=addDays(monday(new Date()),-7*(N-1));
- let h='<div class="card"><div class="row" style="justify-content:space-between;align-items:baseline"><h2 style="margin:0">'+(sleep?'Schlaf-Heatmap':'Trainings-Heatmap')+'</h2><span class="sub">Tag antippen</span></div><div class="hm mt" style="grid-template-columns:22px repeat('+N+',minmax(0,1fr))"><em></em>';
+ let h='<div class="card"><div class="row" style="justify-content:space-between;align-items:baseline"><h2 style="margin:0">'+(sleep?'Schlaf-Heatmap':'Trainings-Heatmap')+'</h2><span class="sub">Antippen zum Vergrößern</span></div><div class="hm mt" style="grid-template-columns:22px repeat('+N+',minmax(0,1fr))"><em></em>';
  let lastM=-1;
  for(let c=0;c<N;c++){const mm=addDays(start,7*c+6).getMonth();h+='<em>'+(mm!==lastM?MONS[mm]:'')+'</em>';lastM=mm}
  for(let r=0;r<7;r++){h+='<em>'+(r%2===0?DOW[r]:'')+'</em>';
@@ -759,7 +772,7 @@ function heatmap(type){
    let col,lab;
    if(sleep){const s=(dd.get(k)||{}).sleep;col=sleepColor(s);lab=s!=null?fmtN(s)+' Stunden Schlaf':'kein Schlaf eingetragen'}
    else{const l=bd.get(k)||[];col=TRAINC[heatLevel(l)];lab=l.length?l.length+(l.length>1?' Einträge':' Eintrag'):'kein Training'}
-   h+='<button class="hc'+(k===tk?' td':'')+'" style="background:'+col+'" data-a="hday" data-d="'+k+'" aria-label="'+fmtDate(k)+': '+lab+'"></button>'}}
+   h+='<button class="hc'+(k===tk?' td':'')+'" style="background:'+col+'" data-a="hzoom" data-type="'+type+'" data-d="'+k+'" aria-label="'+fmtDate(k)+': '+lab+'. Vergrößern"></button>'}}
  h+='</div>';
  if(sleep){
   const avg=n=>{const v=[];for(let i=0;i<n;i++){const s=(dd.get(dkey(addDays(new Date(),-i)))||{}).sleep;if(s!=null)v.push(s)}return v.length?{a:v.reduce((x,y)=>x+y,0)/v.length,n:v.length,ok:v.filter(s=>s>=8&&s<=10).length}:null};
@@ -769,13 +782,43 @@ function heatmap(type){
  }else h+='<div class="legend">weniger '+TRAINC.map(c=>'<i style="background:'+c+'"></i>').join('')+' mehr</div>';
  return h+'</div>';
 }
-function dayInfo(k){
+/* vergrößerte Heatmap */
+let HZ={type:'train',sel:null,n:8};
+function lum(hex){const n=parseInt(hex.slice(1),16);return(0.299*(n>>16)+0.587*(n>>8&255)+0.114*(n&255))/255}
+function hzSheet(){
+ const {type,n}=HZ,sleep=type==='sleep',bd=byDate(),dd=days(),tk=todayKey();if(!HZ.sel)HZ.sel=tk;
+ let h='<div class="seg" role="group" aria-label="Ansicht"><button class="'+(sleep?'':'on')+'" data-a="hz-type" data-type="train">Training</button><button class="'+(sleep?'on':'')+'" data-a="hz-type" data-type="sleep">Schlaf</button></div>';
+ h+='<div class="seg" role="group" aria-label="Zeitraum">'+[[4,'4 Wochen'],[8,'8 Wochen'],[16,'16 Wochen']].map(([v,l])=>'<button class="'+(v===n?'on':'')+'" data-a="hz-n" data-n="'+v+'">'+l+'</button>').join('')+'</div>';
+ h+='<div class="hz">'+DOW.map(x=>'<div class="h">'+x+'</div>').join('')+'<div class="h">'+(sleep?'Ø':'Σ')+'</div>';
+ const mon=monday(new Date());let tot=0,act=0;const sl=[];
+ for(let r=0;r<n;r++){const m=addDays(mon,-7*r);
+  h+='<div class="wk">'+(r===0?'Diese Woche':r===1?'Letzte Woche':'KW '+isoWeek(m))+' · '+fmtShort(dkey(m))+'–'+fmtShort(dkey(addDays(m,6)))+'</div>';
+  let wc=0;const ws=[];
+  for(let i=0;i<7;i++){const d=addDays(m,i),k=dkey(d);
+   if(k>tk){h+='<button disabled aria-hidden="true"><small>'+d.getDate()+'</small></button>';continue}
+   let col,txt,lab;
+   if(sleep){const s=(dd.get(k)||{}).sleep;col=sleepColor(s);txt=s!=null?fmtN(s):'';lab=s!=null?fmtN(s)+' Stunden Schlaf':'kein Schlaf eingetragen';if(s!=null){ws.push(s);sl.push(s)}}
+   else{const l=bd.get(k)||[];col=TRAINC[heatLevel(l)];txt=l.length?shortOf(l[0].tid)+(l.length>1?' +'+(l.length-1):''):'';lab=l.length?l.map(w=>w.name).join(', '):'kein Training';wc+=l.length;if(l.length)act++}
+   h+='<button class="'+[k===tk?'td':'',k===HZ.sel?'sel':'',lum(col)>.55?'dk':''].join(' ')+'" style="background:'+col+'" data-a="hz-day" data-d="'+k+'" aria-label="'+fmtDate(k)+': '+esc(lab)+'"><small>'+d.getDate()+'</small><span>'+esc(txt)+'</span></button>'}
+  tot+=wc;
+  h+='<div class="sum">'+(sleep?(ws.length?fmtN(Math.round(ws.reduce((a,b)=>a+b,0)/ws.length*10)/10)+'<i>h</i>':'–'):wc+'<i>'+(wc===1?'Eintrag':'Einträge')+'</i>')+'</div>';
+ }
+ h+='</div>';
+ if(sleep){const a=sl.length?sl.reduce((x,y)=>x+y,0)/sl.length:null;
+  h+='<div class="sl mt">'+SLEEPL.map(([c,l])=>'<span><i style="background:'+c+'"></i>'+l+'</span>').join('')+'</div>';
+  h+='<div class="g3 mt"><div><div class="big">'+(a!=null?fmtN(Math.round(a*10)/10)+' h':'–')+'</div><div class="sub">Ø Schlaf</div></div><div><div class="big">'+(sl.length?fmtN(Math.min(...sl))+'–'+fmtN(Math.max(...sl)):'–')+'</div><div class="sub">kürzeste–längste</div></div><div><div class="big">'+(sl.length?sl.filter(s=>s>=8&&s<=10).length+'/'+sl.length:'–')+'</div><div class="sub">Nächte im Ziel</div></div></div>'}
+ else h+='<div class="g3 mt"><div><div class="big">'+tot+'</div><div class="sub">Einträge</div></div><div><div class="big">'+act+'</div><div class="sub">aktive Tage</div></div><div><div class="big">'+fmtN(Math.round(tot/n*10)/10)+'</div><div class="sub">pro Woche</div></div></div>';
+ h+='<div class="hzd">'+dayBlock(HZ.sel)+'</div>';
+ openSheet('<h2>'+(sleep?'Schlaf':'Training')+' im Detail</h2>'+h+'<button class="btn full mt" data-a="sheet-close">Schließen</button>');
+}
+function dayInfo(k){openSheet(dayBlock(k))}
+function dayBlock(k){
  const list=byDate().get(k)||[],d=days().get(k)||{},tk=todayKey(),pl=planFor(parseKey(k));
  let h='<h2>'+fmtDate(k)+'</h2><div class="g3"><div><div class="big">'+list.length+'</div><div class="sub">Einträge</div></div><div><div class="big" style="color:'+(d.sleep!=null?sleepColor(d.sleep):'inherit')+'">'+(d.sleep!=null?fmtN(d.sleep)+' h':'–')+'</div><div class="sub">Schlaf</div></div><div><div class="big">'+(d.weight!=null?fmtN(d.weight):'–')+'</div><div class="sub">kg Gewicht</div></div></div>';
  if(pl.length)h+='<p class="sub mt">Geplant: '+pl.map(it=>esc(itemName(it))).join(', ')+'</p>';
  h+='<div class="list mt">'+(list.length?list.map(wRow).join(''):'<div class="empty">Kein Training an diesem Tag.</div>')+'</div>';
  h+='<div class="g2 mt"><button class="btn" data-a="goday" data-d="'+k+'">Im Kalender öffnen</button>'+(k<=tk?'<button class="btn pri" data-a="add-day" data-d="'+k+'">+ Eintrag</button>':'')+'</div>';
- openSheet(h);
+ return h;
 }
 function checkin(k,title){
  const d=days().get(k)||{};
@@ -1182,10 +1225,14 @@ const A={
  },
  'add-day':b=>addDaySheet(b.dataset.d),
  hday:b=>dayInfo(b.dataset.d),
+ hzoom:b=>{HZ.type=b.dataset.type;HZ.sel=b.dataset.d;const back=Math.round((monday(new Date())-monday(parseKey(HZ.sel)))/(7*864e5));if(back>=HZ.n)HZ.n=back<8?8:16;hzSheet()},
+ 'hz-type':b=>{HZ.type=b.dataset.type;hzSheet()},
+ 'hz-n':b=>{HZ.n=+b.dataset.n;if(HZ.sel<dkey(addDays(monday(new Date()),-7*(HZ.n-1))))HZ.sel=todayKey();hzSheet()},
+ 'hz-day':b=>{HZ.sel=b.dataset.d;hzSheet()},
  wopen:b=>wSheet(b.dataset.id),
  'w-edit':b=>{const w=all('workouts').get(b.dataset.id);if(w)editWorkout(w)},
  'w-del':async b=>{const w=all('workouts').get(b.dataset.id);if(!w)return;if(!await ask(w.name+' vom '+fmtShort(w.date)+' wirklich löschen? Das kann nicht rückgängig gemacht werden.','Löschen',true))return;del('workouts',w.id);closeSheet();render(true);toast('Gelöscht')},
- goday:b=>{S.calSel=b.dataset.d;const d=parseKey(b.dataset.d);S.calMonth=new Date(d.getFullYear(),d.getMonth(),1);location.hash='#kalender'},
+ goday:b=>{closeSheet();S.calSel=b.dataset.d;const d=parseKey(b.dataset.d);S.calMonth=new Date(d.getFullYear(),d.getMonth(),1);location.hash='#kalender'},
  'ci-save':b=>{
   const k=b.dataset.d,sl=num($('#ciSleep').value),wt=num($('#ciWeight').value);
   if(sl!=null&&(sl<0||sl>24)){toast('Schlaf bitte in Stunden (0–24)');return}
@@ -1210,6 +1257,9 @@ const A={
    const miss=fields(e.kind).find(f=>num(st[f])==null);
    if(miss){toast('Bitte '+(miss==='kg'?'Gewicht':miss==='reps'?'Wiederholungen':'Sekunden')+' eintragen');return}
    st.done=true;if(!st.w&&e.rest>0&&!S.sess.manual)startRest(e.rest);
+   // Folgesätze ohne Vorwert übernehmen die Werte dieses Satzes als Vorschlag
+   if(!st.w){let wi=-1;for(let j=0;j<e.sets.length;j++){const n=e.sets[j];if(n.w)continue;wi++;if(j<=+b.dataset.j||n.done)continue;
+    const hasPrev=e.prev&&e.prev[wi];n.ph=n.ph||{};for(const f of fields(e.kind))if(!hasPrev||!n.ph[f])n.ph[f]=String(st[f])}}
   }else st.done=false;
   saveDraft();renderSess();
  },
