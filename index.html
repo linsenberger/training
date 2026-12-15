@@ -465,7 +465,17 @@ function spKind(t){
 }
 function spOpp(t){const m=t.match(/(?:\bgegen\b|\bvs\.?)\s*(.+)$/i);return m?m[1].replace(/\s*[(\[].*$/,'').replace(/\s+[-–]\s+(heim|auswärts|auswaerts).*$/i,'').trim().slice(0,40):''}
 const hid=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return 'sp'+(h>>>0).toString(36)};
+function spBlocks(text){
+ // Kurzformat: Titel-Liste ### Start-Liste ### End-Liste (je eine Zeile pro Termin)
+ const t=String(text||'').replace(/\r/g,'');
+ if(!/^\s*#{3,}\s*$/m.test(t))return t;
+ const b=t.split(/^\s*#{3,}\s*$/m).map(x=>x.split('\n').map(s=>s.trim()).filter(Boolean));
+ const ti=b[0]||[],st=b[1]||[],en=b[2]||[];
+ if(!ti.length||ti.length!==st.length)return '';
+ return ti.map((x,i)=>x.replace(/\|/g,' ')+'|'+st[i]+(en.length===ti.length?'|'+en[i]:'')).join('\n');
+}
 function parseSpond(text){
+ text=spBlocks(text);
  const lo=dkey(addDays(new Date(),-150)),hi=dkey(addDays(new Date(),180));
  const ok=new Map();let from=null,to=null,other=0,cancel=0,bad=0;
  for(const raw of String(text||'').replace(/\r/g,'').split('\n')){
@@ -674,17 +684,14 @@ function spPlanCard(){
  if(s&&s.ev)h+='<p class="sub">'+s.ev.filter(e=>e.kind==='game').length+' Spiele und '+s.ev.filter(e=>e.kind==='team').length+' Trainings vom '+fmtShort(s.from)+' bis '+fmtShort(s.to)+'<br>Aktualisiert: '+fmtDate(dkey(new Date(s.at)))+'</p>';
  else h+='<p class="sub">Hol dir Trainings und Spiele aus Spond. Die App plant sie am richtigen Tag ein, erkennt, ob das Spiel am Samstag oder Sonntag ist, und bietet vergangene Termine zum Eintragen an. Es wird kein Passwort gebraucht, alles bleibt auf deinem Handy.</p>';
  h+='<button class="btn full pri" data-a="sp-paste">Aus Zwischenablage einfügen</button><button class="btn full sm" data-a="sp-text">Text von Hand einfügen</button>';
- h+='<details class="mt"><summary>Kurzbefehl einrichten (einmalig, ca. 5 Min) ›</summary><ol class="steps">'+
+ h+='<details class="mt"><summary>Kurzbefehl einrichten (einmalig, ca. 2 Min) ›</summary><ol class="steps">'+
   '<li>Spond muss deine Termine in die iPhone-Kalender-App übertragen (Kalender-Synchronisierung in den Spond-Einstellungen).</li>'+
-  '<li>App <b>Kurzbefehle</b> öffnen → <b>+</b> → oben den Namen <b>Spond → Training</b> eingeben.</li>'+
-  '<li>Aktion <b>Datum anpassen</b> hinzufügen: <b>60 Tage subtrahieren</b> von <b>Aktuelles Datum</b>.</li>'+
-  '<li>Unten in die Suche <b>Kalender</b> tippen und die Aktion <b>Kalenderereignisse suchen</b> (blau-weißes Kalender-Symbol) hinzufügen. Eine eigene Spond-Aktion gibt es nicht, das ist normal. Filter: <b>Startdatum ist nach</b> → Variable <b>Angepasstes Datum</b>. Sortieren nach <b>Startdatum</b>, <b>Älteste zuerst</b>. Limit aus. Nur wenn es einen eigenen Kalender namens „Spond“ gibt, zusätzlich den Filter <b>Kalender ist Spond</b>. Andere Termine wie Arzt oder Schule ignoriert die App von selbst.</li>'+
-  '<li>Aktion <b>Wiederholen mit jedem Objekt</b> hinzufügen (Eingabe: Kalenderereignisse).</li>'+
-  '<li>Innerhalb der Wiederholung: Aktion <b>Text</b>. Schreibe viermal die Variable <b>Wiederholungsobjekt</b>, getrennt durch einen senkrechten Strich: <code>Wiederholungsobjekt|Wiederholungsobjekt|Wiederholungsobjekt|Wiederholungsobjekt</code>. Tippe dann jede Variable an und wähle der Reihe nach <b>Titel</b>, <b>Startdatum</b>, <b>Enddatum</b>, <b>Ort</b>.</li>'+
-  '<li>Nach <b>Ende</b>: Aktion <b>Text kombinieren</b> mit <b>Wiederholungsergebnisse</b>, Trennzeichen <b>Neue Zeile</b>.</li>'+
-  '<li>Aktion <b>In Zwischenablage kopieren</b> hinzufügen (Kombinierter Text). Fertig.</li>'+
-  '<li>Benutzen: Kurzbefehl antippen (beim ersten Mal Kalenderzugriff erlauben), dann diese App öffnen und <b>Einfügen</b> tippen. iOS fragt einmal, ob eingesetzt werden darf.</li>'+
-  '</ol><p class="sub">Tipp: Lang auf den Kurzbefehl drücken → <b>Zum Home-Bildschirm</b>. Dann reicht ein Tipp.</p></details>';
+  '<li>App <b>Kurzbefehle</b> öffnen → <b>+</b> → oben den Namen <b>Spond → Training</b> eingeben. Du brauchst nur 3 Aktionen:</li>'+
+  '<li><b>Kalenderereignisse suchen</b> (unten in die Suche „Kalender“ tippen). Oben „Alle“ auf <b>Beliebige</b> stellen. Filter 1: <b>Startdatum ist in den letzten 60 Tagen</b>. Filter 2: <b>Startdatum ist in den nächsten 60 Tagen</b>. Limit aus.</li>'+
+  '<li><b>Text</b>. Schreibe genau dies, die drei Wörter in Klammern sind Variablen:<br><code>[Kalenderereignisse]</code><br><code>###</code><br><code>[Kalenderereignisse]</code><br><code>###</code><br><code>[Kalenderereignisse]</code><br>Variable einfügen: in die Zeile tippen, über der Tastatur <b>Kalenderereignisse</b> wählen. Dann jede Variable antippen und auswählen: die erste → <b>Titel</b>, die zweite → <b>Startdatum</b>, die dritte → <b>Enddatum</b>.</li>'+
+  '<li><b>In Zwischenablage kopieren</b>. Fertig.</li>'+
+  '<li>Benutzen: Kurzbefehl antippen (beim ersten Mal Kalenderzugriff erlauben), dann diese App öffnen und <b>Einfügen</b> tippen.</li>'+
+  '</ol><p class="sub">Tipp: Lang auf den Kurzbefehl drücken → <b>Zum Home-Bildschirm</b>. Andere Termine wie Arzt oder Schule ignoriert die App, sie nimmt nur „Training“ und „Spiel“.</p></details>';
  if(s)h+='<button class="btn full danger sm mt" data-a="sp-clear">Spond-Termine entfernen</button>';
  return h+'</div>';
 }
