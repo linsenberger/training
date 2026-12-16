@@ -135,6 +135,25 @@ label.f>span,.lbl{display:block;font-size:13px;color:var(--mute);margin-bottom:4
 .wghost{position:fixed;z-index:120;pointer-events:none;transform:translate(-50%,-70%) scale(1.25);box-shadow:0 10px 24px rgba(0,0,0,.6);background:var(--card)!important}
 .wphint.col{display:block}
 .wc.xtra{border-style:dotted}
+.gfh{font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.4px;margin:12px 2px 6px}
+.stpg{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.stp{background:var(--card2);border-radius:12px;padding:8px 8px 8px 10px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.stp>span{font-size:12px;color:var(--mute);font-weight:600;overflow-wrap:anywhere}
+.stpc{display:flex;align-items:center;gap:6px}
+.stpc button{width:40px;height:40px;flex:none;border-radius:10px;background:#2a303a;font-size:20px;font-weight:700;color:var(--ink)}
+.stpc button:active{background:#363d4a}
+.stpc input{flex:1;min-width:0;width:100%;text-align:center;font-size:18px;font-weight:800;background:transparent;border:0;color:var(--ink);padding:0;height:40px}
+.gsh{margin:0 0 10px;font-size:16px}
+.gtb{width:100%;border-collapse:collapse;font-size:14px}
+.gtb th{font-size:11px;color:var(--mute);font-weight:600;text-align:right;padding:0 0 6px}
+.gtb td{border-top:1px solid var(--line);padding:8px 0;text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.gtb td:first-child,.gtb th:first-child{text-align:left;font-weight:500;padding-right:8px}
+.gtb.op td,.gtb.op th{padding-left:8px;white-space:nowrap}
+.gtb.op td:first-child{white-space:normal;overflow-wrap:anywhere;padding-left:0}
+.hsw{display:flex;flex-direction:column;gap:0;margin-top:6px}
+.hsw div{display:flex;flex-direction:column;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.hsw span{color:var(--mute);font-size:12px}
+.hsw b{font-weight:600}
 .wc.rst,.cc.rst{background:#263042;color:#b9c6dc;border:1px solid #3a4760}
 .hc.rs{background-image:radial-gradient(circle,#8fa3c4 0 2px,transparent 2.5px)!important;background-repeat:no-repeat;background-position:center}
 .legend .rsw{background:#20242c radial-gradient(circle,#8fa3c4 0 2px,transparent 2.5px) center no-repeat;margin-left:10px}
@@ -1198,6 +1217,7 @@ function gameLine(w){
  if(s)p.push(OUT[s.o][0]+' '+s.us+':'+s.them);
  if(w.goals!=null&&w.goals!=='')p.push(w.goals+(w.goals==1?' Tor':' Tore'));
  if(w.assists!=null&&w.assists!=='')p.push(w.assists+(w.assists==1?' Assist':' Assists'));
+ if(num(w.two))p.push(w.two+'× 2 Min');if(num(w.red))p.push('Rot');
  if(w.opp)p.push('vs '+w.opp);
  if(!p.length&&w.minutes)p.push(w.minutes+' Min');
  return p.join(' · ');
@@ -1214,6 +1234,160 @@ function wRow(w){
 const TRAINC=['#20242c','#1d4a37','#1f7a4d','#29b36a','#4ef08f'];
 const SLEEPL=[['#e5484d','unter 6 h'],['#f5a524','6–7 h'],['#9be15d','7–8 h'],['#1f9d55','ab 8 h (Ziel)']];
 function sleepColor(h){if(h==null)return '#20242c';if(h<6)return SLEEPL[0][0];if(h<7)return SLEEPL[1][0];if(h<8)return SLEEPL[2][0];return SLEEPL[3][0]}
+/* ----- Spielstatistik: Felder ----- */
+const GF=[
+ ['goals','Tore','aGoals','Angriff'],['shots','Würfe (inkl. 7m)','aShots','Angriff'],['g7','7m-Tore','aG_g7','Angriff'],['s7','7m-Würfe','aG_s7','Angriff'],
+ ['assists','Assists','aAst','Angriff'],['tf','Techn. Fehler','aG_tf','Angriff'],
+ ['steals','Ballgewinne','aG_steals','Abwehr'],['blocks','Blocks','aG_blocks','Abwehr'],['f7','7m herausgeholt','aG_f7','Abwehr'],['fz','Stürmerfouls gezogen','aG_fz','Abwehr'],
+ ['yel','Gelbe Karte','aG_yel','Strafen'],['two','2 Minuten','aG_two','Strafen'],['red','Rote Karte','aG_red','Strafen']];
+const GMAX={yel:1,two:3,red:1};
+const GTYPES=[['liga','Liga'],['pokal','Pokal'],['test','Testspiel'],['turnier','Turnier']];
+function stp(id,label,val){return '<div class="stp"><span>'+label+'</span><div class="stpc"><button type="button" data-a="stp" data-i="'+id+'" data-d="-1" aria-label="'+label+' weniger">−</button><input id="'+id+'" inputmode="numeric" placeholder="–" value="'+esc(val!=null&&val!==''?val:'')+'" aria-label="'+label+'"><button type="button" data-a="stp" data-i="'+id+'" data-d="1" aria-label="'+label+' mehr">+</button></div></div>'}
+function gameFields(w){
+ let h='';
+ for(const grp of ['Angriff','Abwehr','Strafen']){
+  h+='<p class="lbl gfh">'+grp+'</p><div class="stpg">'+GF.filter(f=>f[3]===grp).map(f=>stp(f[2],f[1],w[f[0]])).join('')+'</div>';
+ }
+ h+='<div class="g2 mt"><label class="f"><span>Meine Spielzeit (Min)</span><input id="aPlay" inputmode="numeric" placeholder="optional" value="'+esc(w.play!=null?w.play:'')+'"></label><label class="f"><span>Spielart</span><select id="aType">'+[['','–']].concat(GTYPES).map(([k,l])=>'<option value="'+k+'"'+((w.gtype||'')===k?' selected':'')+'>'+l+'</option>').join('')+'</select></label></div>';
+ h+='<div class="f"><span class="lbl">Wie war dein Spiel?</span><input type="hidden" id="aRate" value="'+esc(w.rate||'')+'"><div class="chips rate">'+[1,2,3,4,5].map(i=>'<button type="button" class="'+(+w.rate===i?'on':'')+'" data-a="rate" data-v="'+i+'">'+['😣','😕','😐','🙂','🔥'][i-1]+' '+i+'</button>').join('')+'</div></div>';
+ return h;
+}
+function readGameFields(w){
+ const n=sel=>{const el=$(sel);if(!el)return null;const x=num(el.value);return x==null||x<0?null:Math.round(x)};
+ for(const f of GF){let v=n('#'+f[2]);if(v!=null&&GMAX[f[0]]!=null)v=Math.min(GMAX[f[0]],v);w[f[0]]=v}
+ w.play=n('#aPlay');w.gtype=$('#aType')?$('#aType').value:'';w.rate=n('#aRate');
+ if(w.shots!=null&&w.goals!=null&&w.shots<w.goals)return 'Würfe können nicht weniger als Tore sein';
+ if(w.s7!=null&&w.g7!=null&&w.s7<w.g7)return '7m-Würfe können nicht weniger als 7m-Tore sein';
+ if(w.g7!=null&&w.goals!=null&&w.g7>w.goals)return '7m-Tore sind mehr als deine Tore insgesamt';
+ return '';
+}
+
+/* ----- Spielstatistik: Auswertung ----- */
+function seasonOf(k){const d=parseKey(k),y=d.getMonth()>=6?d.getFullYear():d.getFullYear()-1;return y}
+const seasonLbl=y=>'Saison '+String(y).slice(2)+'/'+String(y+1).slice(2);
+function gNum(g,f){const v=num(g[f]);return v==null?null:v}
+function sumF(gs,f){let s=0,n=0;for(const g of gs){const v=gNum(g,f);if(v!=null){s+=v;n++}}return {s,n}}
+function pct(a,b){return b?Math.round(a/b*100)+' %':'–'}
+function gsFull(){
+ const allG=workouts().filter(w=>w.tid==='game').sort((a,b)=>a.date<b.date?-1:1);
+ if(!allG.length){openSheet('<h2>Spielstatistiken</h2><div class="empty">Noch keine Spiele eingetragen.</div><button class="btn full mt" data-a="sheet-close">Schließen</button>');return}
+ const seas=[...new Set(allG.map(g=>seasonOf(g.date)))].sort((a,b)=>b-a);
+ if(S.gsSea==null)S.gsSea=seas[0];if(S.gsSea!=='all'&&!seas.includes(S.gsSea))S.gsSea='all';
+ const types=GTYPES.filter(([k])=>allG.some(g=>g.gtype===k));if(S.gsTyp&&!types.some(t=>t[0]===S.gsTyp))S.gsTyp='';
+ const G=allG.filter(g=>(S.gsSea==='all'||seasonOf(g.date)===S.gsSea)&&(!S.gsTyp||g.gtype===S.gsTyp));
+ let h='<h2>Spielstatistiken</h2>';
+ h+='<div class="chips" style="margin-top:0">'+seas.map(y=>'<button class="'+(S.gsSea===y?'on':'')+'" data-a="gs-sea" data-v="'+y+'">'+seasonLbl(y)+'</button>').join('')+(seas.length>1?'<button class="'+(S.gsSea==='all'?'on':'')+'" data-a="gs-sea" data-v="all">Alle</button>':'')+'</div>';
+ if(types.length)h+='<div class="chips">'+[['','Alle Spielarten']].concat(types).map(([k,l])=>'<button class="'+((S.gsTyp||'')===k?'on':'')+'" data-a="gs-typ" data-v="'+k+'">'+l+'</button>').join('')+'</div>';
+ if(!G.length){openSheet(h+'<div class="empty mt">Keine Spiele in dieser Auswahl.</div><button class="btn full mt" data-a="sheet-close">Schließen</button>');return}
+ const R=G.map(g=>({g,s:gameScore(g)})).filter(x=>x.s);
+ const bil=list=>{const c={S:0,U:0,N:0};let us=0,th=0;for(const x of list){c[x.s.o]++;us+=x.s.us;th+=x.s.them}return {c,us,th,n:list.length}};
+ const B=bil(R),BH=bil(R.filter(x=>x.g.venue==='heim')),BA=bil(R.filter(x=>x.g.venue==='auswaerts'));
+ const bs=b=>b.n?b.c.S+'–'+b.c.U+'–'+b.c.N:'–';
+ // Bilanz
+ h+='<div class="card mt"><h3 class="gsh">Bilanz</h3><div class="g3"><div><div class="big">'+G.length+'</div><div class="sub">'+(G.length===1?'Spiel':'Spiele')+'</div></div><div><div class="big">'+bs(B)+'</div><div class="sub">S–U–N</div></div><div><div class="big">'+(B.n?Math.round(B.c.S/B.n*100)+' %':'–')+'</div><div class="sub">Siegquote</div></div></div>';
+ if(B.n){h+='<div class="wdl mt">'+['S','U','N'].filter(o=>B.c[o]).map(o=>'<i style="flex:'+B.c[o]+';background:'+OUT[o][1]+'">'+B.c[o]+'</i>').join('')+'</div>';
+  h+='<div class="kv mt"><span>Tore (wir : Gegner)</span><b>'+B.us+' : '+B.th+'</b></div><div class="kv"><span>Ø Ergebnis</span><b>'+fmtN(Math.round(B.us/B.n*10)/10)+' : '+fmtN(Math.round(B.th/B.n*10)/10)+'</b></div><div class="kv"><span>Tordifferenz</span><b>'+(B.us-B.th>0?'+':'')+(B.us-B.th)+'</b></div>';
+  if(BH.n||BA.n)h+='<div class="kv"><span>Heim (S–U–N)</span><b>'+bs(BH)+'</b></div><div class="kv"><span>Auswärts (S–U–N)</span><b>'+bs(BA)+'</b></div>';
+  // Serien
+  let cw=0,bw=0,cu=0,bu=0;for(const x of R){if(x.s.o==='S'){cw++;bw=Math.max(bw,cw)}else cw=0;if(x.s.o!=='N'){cu++;bu=Math.max(bu,cu)}else cu=0}
+  let cur=0,co=R[R.length-1].s.o;for(let i=R.length-1;i>=0&&R[i].s.o===co;i--)cur++;
+  h+='<div class="kv"><span>Aktuelle Serie</span><b>'+cur+' × '+OUT[co][0]+'</b></div><div class="kv"><span>Längste Siegesserie</span><b>'+bw+'</b></div><div class="kv"><span>Längste Serie ohne Niederlage</span><b>'+bu+'</b></div>';
+  h+='<div class="row mt" style="gap:6px;flex-wrap:wrap"><span class="sub" style="margin-right:4px">Form</span>'+R.slice(-8).map(x=>'<span class="fm" style="background:'+OUT[x.s.o][1]+'" title="'+esc(fmtShort(x.g.date)+' '+x.s.us+':'+x.s.them)+'">'+x.s.o+'</span>').join('')+'</div>';
+ }
+ h+='</div>';
+ // Meine Werte
+ const rows=[['goals','Tore'],['assists','Assists'],['_sp','Scorerpunkte (Tore + Assists)'],['shots','Würfe'],['_miss','Fehlwürfe'],['g7','7m-Tore'],['s7','7m-Würfe'],['steals','Ballgewinne'],['blocks','Blocks'],['f7','7m herausgeholt'],['fz','Stürmerfouls gezogen'],['tf','Techn. Fehler'],['yel','Gelbe Karten'],['two','2-Minuten-Strafen'],['red','Rote Karten'],['play','Spielzeit (Min)']];
+ const der=(g,f)=>{if(f==='_sp'){const a=gNum(g,'goals'),b=gNum(g,'assists');return a==null&&b==null?null:(a||0)+(b||0)}if(f==='_miss'){const a=gNum(g,'shots'),b=gNum(g,'goals');return a==null||b==null?null:a-b}return gNum(g,f)};
+ let tb='';for(const [f,l] of rows){let s=0,n=0;for(const g of G){const v=der(g,f);if(v!=null){s+=v;n++}}if(!n)continue;tb+='<tr><td>'+l+'</td><td>'+s+'</td><td>'+fmtN(Math.round(s/n*10)/10)+'</td></tr>'}
+ h+='<div class="card"><h3 class="gsh">Meine Werte</h3>'+(tb?'<table class="gtb"><thead><tr><th></th><th>Gesamt</th><th>Ø Spiel</th></tr></thead><tbody>'+tb+'</tbody></table><p class="sub mt">Ø zählt nur Spiele, in denen der Wert eingetragen ist.</p>':'<div class="empty">Trage beim Spiel deine Tore, Würfe und mehr ein.</div>')+'</div>';
+ // Quoten
+ const sh=G.filter(g=>gNum(g,'shots')!=null&&gNum(g,'goals')!=null),shS=sh.reduce((a,g)=>a+g.shots,0),shG=sh.reduce((a,g)=>a+g.goals,0);
+ const s7g=G.filter(g=>gNum(g,'s7')!=null&&gNum(g,'g7')!=null),s7S=s7g.reduce((a,g)=>a+g.s7,0),s7G=s7g.reduce((a,g)=>a+g.g7,0);
+ const fld=G.filter(g=>[g.shots,g.goals,g.s7,g.g7].every(v=>num(v)!=null)),fS=fld.reduce((a,g)=>a+g.shots-g.s7,0),fG=fld.reduce((a,g)=>a+g.goals-g.g7,0);
+ const tg=G.filter(g=>gNum(g,'goals')!=null&&gameScore(g)&&gameScore(g).us>0),tgM=tg.reduce((a,g)=>a+g.goals,0),tgT=tg.reduce((a,g)=>a+gameScore(g).us,0);
+ const pl=G.filter(g=>gNum(g,'play')&&gNum(g,'goals')!=null),plM=pl.reduce((a,g)=>a+g.play,0),plG=pl.reduce((a,g)=>a+g.goals,0);
+ const rt=sumF(G,'rate');
+ let q='';
+ if(shS)q+='<div class="kv"><span>Wurfquote</span><b>'+pct(shG,shS)+' <span class="sub">'+shG+'/'+shS+'</span></b></div>';
+ if(fS>0)q+='<div class="kv"><span>Feldwurfquote (ohne 7m)</span><b>'+pct(fG,fS)+' <span class="sub">'+fG+'/'+fS+'</span></b></div>';
+ if(s7S)q+='<div class="kv"><span>7m-Quote</span><b>'+pct(s7G,s7S)+' <span class="sub">'+s7G+'/'+s7S+'</span></b></div>';
+ if(tgT)q+='<div class="kv"><span>Anteil an den Teamtoren</span><b>'+pct(tgM,tgT)+'</b></div>';
+ if(plM)q+='<div class="kv"><span>Tore pro 60 Min Spielzeit</span><b>'+fmtN(Math.round(plG/plM*600)/10)+'</b></div>';
+ if(rt.n)q+='<div class="kv"><span>Ø eigene Bewertung</span><b>'+fmtN(Math.round(rt.s/rt.n*10)/10)+' / 5</b></div>';
+ if(q)h+='<div class="card"><h3 class="gsh">Quoten</h3>'+q+'</div>';
+ // Bestwerte
+ const top=(f,lab,unit)=>{let b=null;for(const g of G){const v=der(g,f);if(v!=null&&(!b||v>b.v))b={v,g}}return b&&b.v>0?'<div class="kv"><span>'+lab+'</span><b>'+b.v+' '+unit+' <span class="sub">'+(b.g.opp?esc(b.g.opp)+', ':'')+fmtShort(b.g.date)+'</span></b></div>':''};
+ let bw2='';bw2+=top('goals','Meiste Tore','')+top('assists','Meiste Assists','')+top('_sp','Meiste Scorerpunkte','')+top('steals','Meiste Ballgewinne','');
+ let bq=null;for(const g of sh)if(g.shots>=4){const p=g.goals/g.shots;if(!bq||p>bq.p)bq={p,g}}
+ if(bq)bw2+='<div class="kv"><span>Beste Wurfquote (ab 4 Würfen)</span><b>'+Math.round(bq.p*100)+' % <span class="sub">'+bq.g.goals+'/'+bq.g.shots+', '+fmtShort(bq.g.date)+'</span></b></div>';
+ let hs=null;for(const x of R)if(x.s.o==='S'&&(!hs||x.s.us-x.s.them>hs.s.us-hs.s.them))hs=x;
+ if(hs)bw2+='<div class="kv"><span>Höchster Sieg</span><b>'+hs.s.us+':'+hs.s.them+' <span class="sub">'+(hs.g.opp?esc(hs.g.opp)+', ':'')+fmtShort(hs.g.date)+'</span></b></div>';
+ if(bw2)h+='<div class="card"><h3 class="gsh">Bestwerte</h3>'+bw2+'</div>';
+ // Verlauf
+ const lg=G.filter(g=>gNum(g,'goals')!=null).slice(-12);
+ if(lg.length>1){const mx=Math.max(1,...lg.map(g=>(+g.goals||0)+(+g.assists||0)));
+  h+='<div class="card"><h3 class="gsh">Tore und Assists pro Spiel</h3><div class="bars" style="height:130px">'+lg.map(g=>{const a=+g.goals||0,b=+g.assists||0,s=gameScore(g);return '<div class="bc"><small>'+a+(b?'+'+b:'')+'</small><div class="stk" style="height:'+((a+b)/mx*100)+'%"><i style="display:block;flex:'+Math.max(a,0.001)+';background:'+(s?OUT[s.o][1]:ACT.game.color)+'"></i>'+(b?'<i style="display:block;flex:'+b+';background:#8b7bff"></i>':'')+'</div><span>'+fmtShort(g.date)+'</span></div>'}).join('')+'</div><p class="sub">Unten Tore (Farbe = Ergebnis), oben lila = Assists</p></div>';
+ }
+ // Gegner
+ const op=new Map();for(const g of G){const k=(g.opp||'').trim();if(!k)continue;if(!op.has(k))op.set(k,[]);op.get(k).push(g)}
+ if(op.size){let ot='';for(const [k,gs] of [...op].sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0],'de'))){const b=bil(gs.map(g=>({g,s:gameScore(g)})).filter(x=>x.s)),mg=sumF(gs,'goals');ot+='<tr><td>'+esc(k)+'</td><td>'+gs.length+'</td><td>'+bs(b)+'</td><td>'+(b.n?b.us+':'+b.th:'–')+'</td><td>'+(mg.n?mg.s:'–')+'</td></tr>'}
+  h+='<div class="card"><h3 class="gsh">Gegen wen</h3><div style="overflow-x:auto"><table class="gtb op"><thead><tr><th>Gegner</th><th>Sp.</th><th>S–U–N</th><th>Tore</th><th>Meine</th></tr></thead><tbody>'+ot+'</tbody></table></div></div>'}
+ // Liste
+ h+='<div class="card"><h3 class="gsh">Alle Spiele</h3><div class="list">'+G.slice().reverse().map(wRow).join('')+'</div></div>';
+ openSheet(h+'<button class="btn full mt" data-a="sheet-close">Schließen</button>');
+}
+
+/* ----- Zuhause-Variante (Klimmzugstange + Bänder) ----- */
+const HOME={
+ 'bankdrücken':['Liegestütze mit Band','reps',8,15,'Band über den Rücken, Enden unter den Händen. Ohne Band: Füße erhöht'],
+ 'schrägbankdrücken (kurzhantel)':['Liegestütze, Füße erhöht','reps',8,15,'Füße auf Sofa oder Stuhl, Körper bleibt gerade'],
+ 'schulterdrücken (kurzhantel)':['Pike-Liegestütze','reps',6,12,'Hüfte hoch, Kopf zwischen die Hände senken. Alternativ Schulterdrücken mit Band'],
+ 'landmine press einarmig':['Einarmiges Schulterdrücken mit Band','reps',10,12,'Auf das Band stellen, schräg nach vorn oben drücken'],
+ 'dips':['Dips zwischen zwei Stühlen','reps',8,15,'Stabile Stühle, Schultern unten lassen'],
+ 'trizepsdrücken am kabel':['Trizepsdrücken mit Band','reps',12,15,'Band oben an der Klimmzugstange, Ellbogen am Körper'],
+ 'latzug':['Latzug mit Band (kniend)','reps',12,15,'Band oben an der Klimmzugstange, kniend zur Brust ziehen, Schulterblätter nach unten'],
+ 'langhantelrudern':['Rudern mit Band','reps',12,15,'Band um einen festen Gegenstand auf Bauchhöhe, Schulterblätter zusammen'],
+ 'einarmiges rudern':['Einarmiges Rudern mit Band','reps',12,15,'Unter den Fuß klemmen oder befestigen, Ellbogen nah am Körper'],
+ 'face pulls':['Face Pulls mit Band','reps',15,20,'Band auf Kopfhöhe an der Stange, zur Stirn ziehen, Daumen nach hinten'],
+ 'bizepscurls (kurzhantel)':['Bizepscurls mit Band','reps',12,15,'Auf das Band stellen, Ellbogen ruhig halten'],
+ 'kniebeuge':['Kniebeuge mit Band','reps',12,20,'Band unter den Füßen und über die Schultern. Langsam runter, schnell hoch'],
+ 'kniebeugen':['Kniebeuge mit Band','reps',12,20,'Band unter den Füßen und über die Schultern. Langsam runter, schnell hoch'],
+ 'bulgarian split squats':['Bulgarian Split Squats (Körpergewicht)','reps',10,15,'Hinterer Fuß auf Sofa oder Stuhl, 3 Sek. runter. Schwerer: Band unter dem Fuß'],
+ 'split squats':['Split Squats mit Band','reps',10,15,'Band unter dem vorderen Fuß, Enden auf die Schultern'],
+ 'kreuzheben (trap-bar)':['Kreuzheben mit Band','reps',12,15,'Auf das Band stellen, Hüfte nach hinten, Rücken gerade'],
+ 'einbeiniges kreuzheben (kurzhantel)':['Einbeiniges Kreuzheben mit Band','reps',8,12,'Band unter dem Standfuß, langsam und kontrolliert'],
+ 'hip thrust':['Hip Thrust einbeinig','reps',10,15,'Schultern auf dem Sofa. Schwerer: Band über die Hüfte, Enden unter den Händen'],
+ 'seitliche ausfallschritte':['Seitliche Ausfallschritte mit Miniband','reps',10,12,'Band um die Knie, Knie nicht nach innen fallen lassen'],
+ 'farmer’s walk':['Hängen an der Stange (Dead Hang)','time',30,60,'Schultern aktiv, nicht durchhängen'],
+ 'medizinball-brustpass gegen die wand':['Klatsch-Liegestütze','reps',5,8,'Explosiv hochdrücken. Leichter: auf den Knien'],
+ 'medizinball-rotationswurf an die wand':['Explosive Rotation mit Band','reps',8,10,'Band seitlich an der Stange, schnell aus der Hüfte drehen'],
+ 'medizinball-slam':['Sprung-Burpees','reps',6,10,'Maximal explosiv, sauber landen'],
+ 'medizinball-überkopfwurf':['Überkopf-Wurfbewegung mit Band','reps',8,10,'Band hinter dir an der Stange, wie beim Wurf schnell nach vorn ziehen'],
+ 'box jumps':['Hocksprünge auf der Stelle','reps',5,8,'Knie hoch, leise landen. Oder auf eine stabile Stufe'],
+ 'drop jumps (von 30 cm)':['Drop Jumps von einer Treppenstufe','reps',4,6,'Kurzer Bodenkontakt, sofort hoch'],
+ 'nordic hamstring curl':['Nordic Curl (Füße unter dem Sofa)','reps',4,8,'Füße fest einhaken, Kissen unter die Knie, langsam ablassen'],
+ 'copenhagen plank (knie auf der bank)':['Copenhagen Plank (Knie auf dem Sofa)','time',15,30,'Hüfte hoch, Körper gerade'],
+ 'copenhagen plank':['Copenhagen Plank (Fuß auf dem Sofa)','time',15,30,'Hüfte hoch, Körper gerade'],
+ 'pallof press (band oder kabel)':['Pallof Press mit Band','reps',10,12,'Band seitlich an der Stange, Rumpf nicht verdrehen'],
+ 'sprints über 10 m':['Schnelle Füße auf der Stelle','time',8,12,'So schnell wie möglich. Wenn du draußen Platz hast: Original machen'],
+ '10-m-sprint':['Schnelle Füße auf der Stelle','time',8,12,'So schnell wie möglich. Wenn du draußen Platz hast: Original machen'],
+ 'fliegende 20 m':['High Knees maximal schnell','time',10,15,'Volle Frequenz, Arme mitnehmen'],
+ 'reaktionsstarts auf signal (5 m)':['Reaktions-Antritte (2–3 m)','reps',6,8,'Signal per Partner oder Klatschen, explosiv 2–3 Schritte'],
+ 'shuttle-runs 4 × 10 m':['Seitliche schnelle Füße (Fast Feet)','time',10,15,'Tief bleiben, links-rechts so schnell wie möglich'],
+ '5-10-5 richtungswechsel-sprint':['Richtungswechsel auf 3 m','reps',6,8,'Tief abstoppen, mit dem äußeren Bein abdrücken'],
+ 'rückwärts-sprint mit drehung':['180°-Drehsprünge','reps',8,10,'Drehen und sofort explosiv weiter'],
+ 'intervall-block 15 s sprint / 15 s pause (8 min)':['Intervall: 15 s Mountain Climbers / 15 s Pause (8 Min)','reps',1,1,'Abwechselnd Mountain Climbers und Burpees'],
+ 'klimmzüge':['Klimmzüge','reps',null,null,'Zu schwer? Band in die Stange hängen und Fuß hinein']
+};
+const homeOf=e=>{const m=HOME[norm(e.name)];return m?Object.assign({},e,{name:m[0],kind:m[1],min:m[2]!=null?m[2]:e.min,max:m[3]!=null?m[3]:e.max,note:m[4],per:m[1]==='kg'?e.per:''}):e};
+function homeSwaps(t){return t.ex.map(e=>[e,homeOf(e)]).filter(([a,b])=>a.name!==b.name)}
+function placeSheet(tid,light,date){
+ const t=tpl(tid),sw=homeSwaps(t),last=LS.get('tt-place','gym');
+ let h='<h2>'+esc(t.name)+'</h2><p class="sub">Wo trainierst du heute?</p><div class="g2 mt"><button class="btn'+(last==='gym'?' pri':'')+'" data-a="start-at" data-t="'+esc(tid)+'" data-l="'+(light?1:0)+'" data-d="'+esc(date||'')+'" data-p="gym">🏋️ Studio</button><button class="btn'+(last==='home'?' pri':'')+'" data-a="start-at" data-t="'+esc(tid)+'" data-l="'+(light?1:0)+'" data-d="'+esc(date||'')+'" data-p="home">🏠 Zuhause</button></div>';
+ h+='<p class="sub mt">Zuhause mit Klimmzugstange und Bändern werden '+sw.length+' Übungen getauscht:</p><div class="hsw">'+sw.map(([a,b])=>'<div><span>'+esc(a.name)+'</span><b>→ '+esc(b.name)+'</b></div>').join('')+'</div>';
+ openSheet(h+'<button class="btn full mt" data-a="sheet-close">Abbrechen</button>');
+}
+
 /* Heatmap nach Monaten: jeder Monat ein eigener Block */
 function hmGrid(type,nM,zoom){
  const sleep=type==='sleep',bd=byDate(),dd=days(),tk=todayKey(),now=new Date();
@@ -1394,6 +1568,7 @@ function gameStats(ws){
  const games=ws.filter(w=>w.tid==='game');
  let h='<div class="card"><h2>Spiele</h2>';
  if(!games.length)return h+'<div class="empty">Trage Spiele mit Ergebnis und deinen Toren ein, dann siehst du hier Siege, Tore und deine Form.</div></div>';
+ h+='<button class="li" data-a="gs-full" style="margin-bottom:10px"><span style="font-size:20px;width:28px;text-align:center">📊</span><div class="grow"><b>Alle Spielstatistiken</b><span class="sub">Quoten, 7m, Abwehr, Strafen, Gegner, Saison</span></div>'+IC.right+'</button>';
  const res=games.map(g=>({g,s:gameScore(g)})).filter(x=>x.s);
  const cnt={S:0,U:0,N:0};let diff=0;for(const x of res){cnt[x.s.o]++;diff+=x.s.us-x.s.them}
  const wg=games.filter(g=>g.goals!=null&&g.goals!=='');const tot=wg.reduce((a,g)=>a+(+g.goals||0),0);
@@ -1505,13 +1680,13 @@ function updStats(){
 }
 setInterval(()=>{if(S.sess&&S.sessOpen&&!S.sess.manual){const c=$('#sDur');if(c)c.textContent=mmss((Date.now()-S.sess.start)/1000)}},1000);
 
-async function startSession(tid,light,date){
+async function startSession(tid,light,date,home){
  if(S.sess){if(!await ask('Es ist noch ein Workout offen ('+S.sess.name+'). Verwerfen und neu starten?','Neu starten',true))return}
  const t=tid==='free'?null:tpl(tid);if(tid!=='free'&&!t){toast('Einheit nicht gefunden');return}
  const d=date||todayKey(),manual=d!==todayKey();
- S.sess={id:uid8(),tid:t?t.id:'free',name:t?t.name+(light?' (leicht)':''):'Freies Workout',color:t?t.color:'#94a3b8',date:d,
+ S.sess={id:uid8(),tid:t?t.id:'free',home:!!home,name:t?t.name+(light?' (leicht)':'')+(home?' · Zuhause':''):'Freies Workout',color:t?t.color:'#94a3b8',date:d,
   start:manual?parseKey(d).getTime()+12*36e5:Date.now(),light:!!light,manual,edit:false,note:'',minutes:t?parseDur(t.dur):60,
-  exercises:t?t.ex.filter(e=>!(light&&e.skipLight)).map(e=>mkSessEx(e,d,light)):[]};
+  exercises:t?t.ex.filter(e=>!(light&&e.skipLight)).map(e=>mkSessEx(home?homeOf(e):e,d,light)):[]};
  S.sessOpen=true;closeSheet();saveDraft();renderSess();
 }
 async function editWorkout(w){
@@ -1598,7 +1773,7 @@ function actSheet(t,date,ex,sp){
   const s=gameScore(w)||{};const v=x=>esc(x!=null&&x!==''?x:'');
   h+='<label class="f"><span>Gegner</span><input id="aOpp" placeholder="z. B. HSG Musterstadt" value="'+v(w.opp)+'"></label>';
   h+='<div class="g3"><label class="f"><span>Tore wir</span><input id="aUs" inputmode="numeric" placeholder="30" value="'+v(s.us)+'"></label><label class="f"><span>Tore Gegner</span><input id="aThem" inputmode="numeric" placeholder="28" value="'+v(s.them)+'"></label><label class="f"><span>Ort</span><select id="aVenue">'+[['','–'],['heim','Heim'],['auswaerts','Auswärts']].map(([k,l])=>'<option value="'+k+'"'+((w.venue||'')===k?' selected':'')+'>'+l+'</option>').join('')+'</select></label></div>';
-  h+='<div class="g3"><label class="f"><span>Meine Tore</span><input id="aGoals" inputmode="numeric" value="'+v(w.goals)+'"></label><label class="f"><span>Assists</span><input id="aAst" inputmode="numeric" value="'+v(w.assists)+'"></label><label class="f"><span>Würfe</span><input id="aShots" inputmode="numeric" placeholder="optional" value="'+v(w.shots)+'"></label></div>';
+  h+='<p class="sub" style="margin:2px 2px 0">Deine Werte – alles optional. Mit + und − zählen.</p>'+gameFields(w);
  }
  h+='<label class="f"><span>Notiz</span><textarea id="aNote" placeholder="Wie lief es?">'+esc(w.note||'')+'</textarea></label>';
  h+='<div class="row mt">'+(ex?'<button class="btn grow danger" data-a="w-del" data-id="'+esc(w.id)+'">Löschen</button>':'<button class="btn grow" data-a="sheet-close">Abbrechen</button>')+'<button class="btn pri grow" data-a="act-save" data-t="'+t+'" data-id="'+esc(w.id||'')+'" data-sp="'+esc(se?se.id:(w.spond||''))+'">Speichern</button></div>';
@@ -1662,7 +1837,13 @@ const A={
  mode:b=>{S.cfg.weekModes[dkey(monday(new Date()))]=b.dataset.m;if(saveCfg())render(true)},
  defmode:b=>{S.cfg.modeDefault=b.dataset.m;if(saveCfg())render(true)},
  pmode:b=>{S.planMode=b.dataset.m;render(true)},
- start:b=>startSession(b.dataset.t,b.dataset.l==='1',b.dataset.d||null),
+ start:b=>{const t=tpl(b.dataset.t);if(t&&homeSwaps(t).length){placeSheet(b.dataset.t,b.dataset.l==='1',b.dataset.d||null);return}startSession(b.dataset.t,b.dataset.l==='1',b.dataset.d||null)},
+ 'start-at':b=>{LS.set('tt-place',b.dataset.p);startSession(b.dataset.t,b.dataset.l==='1',b.dataset.d||null,b.dataset.p==='home')},
+ stp:b=>{const el=document.getElementById(b.dataset.i);if(!el)return;const k=(GF.find(f=>f[2]===b.dataset.i)||[])[0];const v=Math.max(0,(num(el.value)||0)+(+b.dataset.d));el.value=GMAX[k]!=null?Math.min(GMAX[k],v):v;if(navigator.vibrate)navigator.vibrate(8)},
+ rate:b=>{const h=$('#aRate'),on=h.value===b.dataset.v;h.value=on?'':b.dataset.v;b.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',!on&&x===b))},
+ 'gs-full':()=>gsFull(),
+ 'gs-sea':b=>{S.gsSea=b.dataset.v==='all'?'all':+b.dataset.v;gsFull()},
+ 'gs-typ':b=>{S.gsTyp=b.dataset.v;gsFull()},
  act:b=>actSheet(b.dataset.t,b.dataset.d||todayKey(),null,b.dataset.sp||null),
  'act-ed':b=>actEdSheet(b.dataset.t),
  'xa-color':b=>{document.querySelectorAll('#sheet .sw').forEach(x=>x.classList.toggle('on',x===b));$('#xaSave').dataset.c=b.dataset.c},
@@ -1732,8 +1913,7 @@ const A={
   const w={id,tid:t,name:ACT[t].name,date,start:old.start&&old.date===date?old.start:(date===todayKey()?Date.now():parseKey(date).getTime()+18*36e5),minutes:Math.max(0,Math.round(num($('#aMin').value)||0)),note:$('#aNote').value.trim(),v:1};
   if(t==='game'){
    const n=sel=>{const x=num($(sel).value);return x==null||x<0?null:Math.round(x)};
-   w.us=n('#aUs');w.them=n('#aThem');w.goals=n('#aGoals');w.assists=n('#aAst');w.shots=n('#aShots');
-   if(w.shots!=null&&w.goals!=null&&w.shots<w.goals){toast('Würfe können nicht weniger als Tore sein');return}
+   w.us=n('#aUs');w.them=n('#aThem');const ge=readGameFields(w);if(ge){toast(ge);return}
    w.opp=$('#aOpp').value.trim();w.venue=$('#aVenue').value;
    w.result=w.us!=null&&w.them!=null?w.us+':'+w.them:'';
   }
