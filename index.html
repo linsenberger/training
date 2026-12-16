@@ -1124,7 +1124,7 @@ function weekStats(mon){
  const dd=[...days().values()].filter(d=>d&&d.date>=a&&d.date<b);const sl=dd.filter(d=>d.sleep!=null).map(d=>d.sleep);
  const wt=dd.filter(d=>d.weight!=null).sort((x,y)=>x.date<y.date?-1:1);
  return {ws,n:ws.length,min:ws.reduce((s,w)=>s+(+w.minutes||0),0),vol:ws.reduce((s,w)=>s+wVolume(w),0),sets:ws.reduce((s,w)=>s+wSets(w),0),
-  sleep:sl.length?sl.reduce((x,y)=>x+y,0)/sl.length:null,sleepOk:sl.filter(x=>x>=8&&x<=10).length,sleepN:sl.length,
+  sleep:sl.length?sl.reduce((x,y)=>x+y,0)/sl.length:null,sleepOk:sl.filter(x=>x>=8).length,sleepN:sl.length,
   wFirst:wt.length?wt[0].weight:null,wLast:wt.length?wt[wt.length-1].weight:null,pain:dd.flatMap(d=>(d.pain||[]).filter(p=>p.l>0).map(p=>p.a))};
 }
 function weekPRs(mon){
@@ -1200,8 +1200,8 @@ function wRow(w){
  return '<button class="li" data-a="wopen" data-id="'+esc(w.id)+'"><i class="bar" style="background:'+esc(wColor(w))+';height:36px"></i><div class="grow"><b>'+esc(w.name)+'</b><span class="sub">'+esc(fmtShort(w.date)+' · '+sub)+(S.outbox['workouts/'+w.id]?' · wird gespeichert':'')+'</span></div><span class="sub">'+IC.right.replace('<svg','<svg width="18" height="18"')+'</span></button>';
 }
 const TRAINC=['#20242c','#1d4a37','#1f7a4d','#29b36a','#4ef08f'];
-const SLEEPL=[['#e5484d','unter 6 h'],['#f5a524','6–7 h'],['#e9d54a','7–8 h'],['#2fbf71','8–10 h (Ziel)'],['#4c8dff','über 10 h']];
-function sleepColor(h){if(h==null)return '#20242c';if(h<6)return SLEEPL[0][0];if(h<7)return SLEEPL[1][0];if(h<8)return SLEEPL[2][0];if(h<=10)return SLEEPL[3][0];return SLEEPL[4][0]}
+const SLEEPL=[['#e5484d','unter 6 h'],['#f5a524','6–7 h'],['#9be15d','7–8 h'],['#1f9d55','ab 8 h (Ziel)']];
+function sleepColor(h){if(h==null)return '#20242c';if(h<6)return SLEEPL[0][0];if(h<7)return SLEEPL[1][0];if(h<8)return SLEEPL[2][0];return SLEEPL[3][0]}
 /* Heatmap nach Monaten: jeder Monat ein eigener Block */
 function hmGrid(type,nM,zoom){
  const sleep=type==='sleep',bd=byDate(),dd=days(),tk=todayKey(),now=new Date();
@@ -1237,7 +1237,7 @@ function heatmap(type){
  const sleep=type==='sleep',dd=days();
  let h='<div class="card"><div class="row" style="justify-content:space-between;align-items:baseline"><h2 style="margin:0">'+(sleep?'Schlaf-Heatmap':'Trainings-Heatmap')+'</h2><span class="sub">Antippen</span></div><div class="mt">'+hmGrid(type,4,false).html+'</div>';
  if(sleep){
-  const avg=n=>{const v=[];for(let i=0;i<n;i++){const s=(dd.get(dkey(addDays(new Date(),-i)))||{}).sleep;if(s!=null)v.push(s)}return v.length?{a:v.reduce((x,y)=>x+y,0)/v.length,n:v.length,ok:v.filter(s=>s>=8&&s<=10).length}:null};
+  const avg=n=>{const v=[];for(let i=0;i<n;i++){const s=(dd.get(dkey(addDays(new Date(),-i)))||{}).sleep;if(s!=null)v.push(s)}return v.length?{a:v.reduce((x,y)=>x+y,0)/v.length,n:v.length,ok:v.filter(s=>s>=8).length}:null};
   const a7=avg(7),a30=avg(30);
   h+='<div class="sl">'+SLEEPL.map(([c,l])=>'<span><i style="background:'+c+'"></i>'+l+'</span>').join('')+'</div>';
   h+='<div class="g3 mt"><div><div class="big">'+(a7?fmtN(Math.round(a7.a*10)/10)+' h':'–')+'</div><div class="sub">Ø 7 Tage</div></div><div><div class="big">'+(a30?fmtN(Math.round(a30.a*10)/10)+' h':'–')+'</div><div class="sub">Ø 30 Tage</div></div><div><div class="big">'+(a30?a30.ok+'/'+a30.n:'–')+'</div><div class="sub">Nächte im Ziel</div></div></div>';
