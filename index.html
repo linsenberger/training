@@ -135,6 +135,10 @@ label.f>span,.lbl{display:block;font-size:13px;color:var(--mute);margin-bottom:4
 .wghost{position:fixed;z-index:120;pointer-events:none;transform:translate(-50%,-70%) scale(1.25);box-shadow:0 10px 24px rgba(0,0,0,.6);background:var(--card)!important}
 .wphint.col{display:block}
 .wc.xtra{border-style:dotted}
+.wc.rst,.cc.rst{background:#263042;color:#b9c6dc;border:1px solid #3a4760}
+.hc.rs{background-image:radial-gradient(circle,#8fa3c4 0 2px,transparent 2.5px)!important;background-repeat:no-repeat;background-position:center}
+.legend .rsw{background:#20242c radial-gradient(circle,#8fa3c4 0 2px,transparent 2.5px) center no-repeat;margin-left:10px}
+.restb{display:flex;align-items:center;gap:10px;background:#1a2231;border:1px solid #2e3a50;border-radius:12px;padding:10px 12px;margin:6px 0 8px}
 .wadd{display:block;text-align:center;font-size:15px;font-weight:700;color:var(--mute);border-radius:6px;border:1.5px dashed #2f3540;line-height:20px;margin-top:auto}
 .wphint{display:flex;align-items:center;gap:8px;background:#15223a;border:1px solid #2d4466;border-radius:12px;padding:8px 10px;margin-top:10px;font-size:13px}
 .hmm:not(.z) .hc,.hmm:not(.z) i{border-radius:3px}
@@ -706,10 +710,10 @@ function mkSessEx(e,date,light){
   prev:work.map(s=>({kg:s.kg,reps:s.reps,sec:s.sec})),sugg:step?stepText(pe):null,sets};
 }
 function streaks(){
- const bd=byDate();let d=new Date();if(!bd.has(dkey(d)))d=addDays(d,-1);let ds=0;
- while(bd.has(dkey(d))){ds++;d=addDays(d,-1)}
- const keys=[...bd.keys()].sort();let best=0,run=0,prev=null;
- for(const k of keys){run=prev&&dkey(addDays(parseKey(prev),1))===k?run+1:1;if(run>best)best=run;prev=k}
+ const bd=byDate(),dd=days(),rs=k=>!!(dd.get(k)||{}).rest;let d=new Date();if(!bd.has(dkey(d)))d=addDays(d,-1);let ds=0,g=0;
+ while(g++<3000){const k=dkey(d);if(bd.has(k))ds++;else if(!rs(k))break;d=addDays(d,-1)}
+ const keys=[...bd.keys()].sort();let best=0,run=0;
+ if(keys.length){const end=todayKey();for(let x=parseKey(keys[0]),i=0;dkey(x)<=end&&i<4000;x=addDays(x,1),i++){const k=dkey(x);if(bd.has(k)){run++;if(run>best)best=run}else if(!rs(k))run=0}}
  const goal=Math.max(1,S.cfg.settings.weekGoal||6);
  const wc=m=>{let c=0;for(let i=0;i<7;i++)c+=(bd.get(dkey(addDays(m,i)))||[]).length;return c};
  let m=monday(new Date());const cur=wc(m);let ws=cur>=goal?1:0;m=addDays(m,-7);
@@ -800,7 +804,9 @@ function vHeute(){
  h+=wrBanner()+gameCard()+painCard();
  // hero
  h+='<div class="card hero"><h2>Heute geplant</h2>';
- if(!plan.length)h+='<p class="sub">Kein Training geplant. Erholung zählt genauso.</p>';
+ const rT=isRest(tk);
+ if(rT)h+='<div class="restb"><span style="font-size:22px">'+REST_IC+'</span><div class="grow"><b>Heute ist Ruhetag</b><div class="sub">Erholung zählt. Deine Serie bleibt erhalten.'+(plan.length?' Geplantes kannst du verschieben.':'')+'</div></div><button class="btn sm" data-a="rest-day" data-d="'+tk+'">Aufheben</button></div>';
+ else if(!plan.length)h+='<p class="sub">Kein Training geplant. Erholung zählt genauso.</p>';
  const dnm=matchDone(plan,todays);
  for(const [pi,it] of plan.entries()){
   const done=dnm[pi];const t=tpl(it.t);
@@ -814,7 +820,7 @@ function vHeute(){
  }
  const extra=todays.filter(w=>!plan.some(it=>it.t===w.tid));
  for(const w of extra)h+='<div class="item"><i class="bar" style="background:'+esc(wColor(w))+'"></i><div class="grow"><div class="nm">'+esc(w.name)+'</div><div class="sub">'+esc(w.tid==='game'&&gameLine(w)?gameLine(w):'Zusätzlich')+'</div></div><button class="done-tag" data-a="wopen" data-id="'+esc(w.id)+'">'+IC.check+'Erledigt</button></div>';
- h+='<div class="g2 mt"><button class="btn" data-a="start" data-t="free">Freies Workout</button><button class="btn" data-a="add-day" data-d="'+tk+'">Etwas eintragen</button></div></div>';
+ h+='<div class="g2 mt"><button class="btn" data-a="start" data-t="free">Freies Workout</button><button class="btn" data-a="add-day" data-d="'+tk+'">Etwas eintragen</button></div>'+(rT||todays.length?'':'<button class="btn full mt" data-a="rest-day" data-d="'+tk+'">'+REST_IC+' Heute Ruhetag</button>')+'</div>';
  h+=spCard();
  // streaks
  const pct=Math.min(1,st.cur/st.goal),C=2*Math.PI*26;
@@ -872,6 +878,7 @@ function weekPlanner(st){
   let ch=list.map(w=>{const c=wColor(w);return '<span class="wc'+(lum(c)>.55?'':' lt')+'" style="background:'+esc(c)+'" title="'+esc(w.name)+' (erledigt)">'+esc(shortOf(w.tid))+'</span>'}).join('');
   ch+=open.map(it=>{const c=esc(colorOf(it.t)),mov=!!(ACT[it.t]||tpl(it.t));const me={d:k,t:it.t,light:!!it.light,sp:it.sp||null,ex:it.ex||null,mv:it.mv||null};const isPk=samePk(pk,me);
    return '<span class="wc pl'+(mov?' drag':'')+(past?' miss':'')+(isPk?' pick':'')+(it.ex?' xtra':'')+'" style="border-color:'+c+';color:'+c+'"'+(mov?' data-chip="1" data-d="'+k+'" data-t="'+esc(it.t)+'" data-l="'+(it.light?1:0)+'"'+(it.mv?' data-mv="'+esc(it.mv)+'"':'')+(it.sp?' data-sp="'+esc(it.sp)+'"':'')+(it.ex?' data-ex="'+esc(it.ex)+'"':''):'')+' title="'+esc(itemName(it))+'">'+esc(shortOf(it.t))+(it.light?' L':'')+'</span>'}).join('');
+  if(isRest(k))ch='<span class="wc rst"'+(past||pk?'':' data-a="rest-day" data-d="'+k+'"')+' title="Ruhetag'+(past?'':' – antippen zum Aufheben')+'">Ruhe</span>'+ch;
   if(!past&&!pk)ch+='<span class="wadd" data-a="wp-add" data-d="'+k+'" aria-label="Einheit am '+fmtDate(k)+' hinzufügen">+</span>';
   h+='<div class="wcol'+(k===tk?' today':'')+(past?' past':'')+(pk&&!past&&(copy||k!==pk.d)?' ok':'')+'" data-a="wp-day" data-d="'+k+'"><span class="dl">'+DOW[i]+'</span><span class="dn">'+d.getDate()+'</span>'+ch+'</div>'}
  h+='</div><p class="sub" style="margin-top:10px">'+(pk?'Mit dem Pfeil oben kommst du zur nächsten Woche.':'<b style="color:var(--ink)">Einheit antippen:</b> verschieben, kopieren oder entfernen. Ziehen mit dem Finger verschiebt. <b style="color:var(--ink)">+</b> fügt eine Einheit hinzu.<br>Ausgefüllt = erledigt · Umrandet = geplant')+'</p></div>';
@@ -910,6 +917,7 @@ function removeItem(p){
 }
 function addPlanSheet(k){
  let h='<h2>Einheit hinzufügen</h2><p class="sub">'+fmtDate(k)+' · zusätzlich zu dem, was schon geplant ist</p><div class="list">';
+ if(!isRest(k))h+='<button class="li" data-a="rest-day" data-d="'+k+'"><span style="font-size:20px;width:28px;text-align:center">'+REST_IC+'</span><div class="grow"><b>Ruhetag</b><span class="sub">Bewusst frei – deine Serie bleibt erhalten</span></div></button>';
  const opts=[...S.cfg.templates.map(t=>({t:t.id,name:t.name,color:t.color,l:0})),...(tpl('ges')?[{t:'ges',name:nameOf('ges')+' (leicht)',color:colorOf('ges'),l:1}]:[]),...Object.entries(ACT).map(([t,a])=>({t,name:a.name,color:a.color,l:0}))];
  for(const o of opts)h+='<button class="li" data-a="wp-add-do" data-d="'+k+'" data-t="'+esc(o.t)+'" data-l="'+o.l+'"><i class="bar" style="background:'+esc(o.color)+';height:30px"></i><div class="grow"><b>'+esc(o.name)+'</b></div></button>';
  openSheet(h+'</div><button class="btn full mt" data-a="sheet-close">Abbrechen</button>');
@@ -1093,10 +1101,14 @@ function painSheet(k){
  h+='<label class="f"><span>Notiz (optional)</span><input id="pNote" maxlength="80" placeholder="z. B. nach Landung umgeknickt"></label>';
  openSheet(h+'<div class="row mt"><button class="btn grow" data-a="sheet-close">Schließen</button><button class="btn pri grow" data-a="pain-save" data-d="'+k+'">Speichern</button></div>');
 }
+function isRest(k){return !!(days().get(k)||{}).rest}
+const REST_IC='🛋️';
+function restBtn(k,full){const r=isRest(k);return '<button class="btn'+(full?' full':'')+(r?'':'')+'" data-a="rest-day" data-d="'+k+'">'+(r?'Ruhetag aufheben':REST_IC+' Als Ruhetag markieren')+'</button>'}
 function putDay(k,patch){
  const d=Object.assign({},days().get(k)||{},patch,{date:k});
  if(Array.isArray(d.pain)&&!d.pain.length)delete d.pain;
- if(d.sleep==null&&d.weight==null&&!d.pain){if(days().get(k))del('days',k)}else put('days',k,d);
+ if(!d.rest)delete d.rest;
+ if(d.sleep==null&&d.weight==null&&!d.pain&&!d.rest){if(days().get(k))del('days',k)}else put('days',k,d);
 }
 
 /* ================= Spieltag ================= */
@@ -1226,9 +1238,10 @@ function hmGrid(type,nM,zoom){
     if(k>tk){h+='<i class="fu"></i>';continue}
     let col,lab;
     if(sleep){const v=(dd.get(k)||{}).sleep;col=sleepColor(v);lab=v!=null?fmtN(v)+' Stunden Schlaf':'kein Schlaf eingetragen'}
-    else{const l=bd.get(k)||[];col=TRAINC[heatLevel(l)];lab=l.length?l.map(w=>w.name).join(', '):'kein Training'}
-    h+=zoom?'<button class="hc'+(k===tk?' td':'')+(k===HZ.sel?' sel':'')+(lum(col)>.55?' dk':'')+'" style="background:'+col+'" data-a="hz-day" data-d="'+k+'" aria-label="'+fmtDate(k)+': '+esc(lab)+'"><small>'+d.getDate()+'</small></button>'
-     :'<button class="hc'+(k===tk?' td':'')+'" style="background:'+col+'" data-a="hzoom" data-type="'+type+'" data-d="'+k+'" aria-label="'+fmtDate(k)+': '+esc(lab)+'. Vergrößern"></button>'}
+    else{const l=bd.get(k)||[];col=TRAINC[heatLevel(l)];lab=l.length?l.map(w=>w.name).join(', '):(dd.get(k)||{}).rest?'Ruhetag':'kein Training'}
+    const rc=!sleep&&!(bd.get(k)||[]).length&&(dd.get(k)||{}).rest?' rs':'';
+    h+=zoom?'<button class="hc'+rc+(k===tk?' td':'')+(k===HZ.sel?' sel':'')+(lum(col)>.55?' dk':'')+'" style="background:'+col+'" data-a="hz-day" data-d="'+k+'" aria-label="'+fmtDate(k)+': '+esc(lab)+'"><small>'+d.getDate()+'</small></button>'
+     :'<button class="hc'+rc+(k===tk?' td':'')+'" style="background:'+col+'" data-a="hzoom" data-type="'+type+'" data-d="'+k+'" aria-label="'+fmtDate(k)+': '+esc(lab)+'. Vergrößern"></button>'}
    if(i<ms.length-1)h+='<i class="f"></i>'});
  }
  return {html:h+'</div>',tot,sl};
@@ -1241,7 +1254,7 @@ function heatmap(type){
   const a7=avg(7),a30=avg(30);
   h+='<div class="sl">'+SLEEPL.map(([c,l])=>'<span><i style="background:'+c+'"></i>'+l+'</span>').join('')+'</div>';
   h+='<div class="g3 mt"><div><div class="big">'+(a7?fmtN(Math.round(a7.a*10)/10)+' h':'–')+'</div><div class="sub">Ø 7 Tage</div></div><div><div class="big">'+(a30?fmtN(Math.round(a30.a*10)/10)+' h':'–')+'</div><div class="sub">Ø 30 Tage</div></div><div><div class="big">'+(a30?a30.ok+'/'+a30.n:'–')+'</div><div class="sub">Nächte im Ziel</div></div></div>';
- }else h+='<div class="legend">weniger '+TRAINC.map(c=>'<i style="background:'+c+'"></i>').join('')+' mehr</div>';
+ }else h+='<div class="legend">weniger '+TRAINC.map(c=>'<i style="background:'+c+'"></i>').join('')+' mehr <i class="rsw"></i> Ruhetag</div>';
  return h+'</div>';
 }
 /* vergrößerte Heatmap */
@@ -1255,7 +1268,7 @@ function hzSheet(){
  let h='<div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2 style="margin:0">'+(sleep?'Schlaf-Heatmap':'Trainings-Heatmap')+'</h2><div class="sub">Letzte 6 Monate · Tag antippen</div></div>'+
   '<div style="text-align:right"><div class="big">'+(sleep?(avg!=null?'Ø '+fmtN(Math.round(avg*10)/10)+' h':'–'):tot)+'</div><div class="sub">'+(sleep?'Schlaf pro Nacht':(tot===1?'Workout':'Workouts')+' gesamt')+'</div></div></div>';
  h+=g;
- h+=sleep?'<div class="sl">'+SLEEPL.map(([c,l])=>'<span><i style="background:'+c+'"></i>'+l+'</span>').join('')+'</div>':'<div class="legend">weniger '+TRAINC.map(c=>'<i style="background:'+c+'"></i>').join('')+' mehr</div>';
+ h+=sleep?'<div class="sl">'+SLEEPL.map(([c,l])=>'<span><i style="background:'+c+'"></i>'+l+'</span>').join('')+'</div>':'<div class="legend">weniger '+TRAINC.map(c=>'<i style="background:'+c+'"></i>').join('')+' mehr <i class="rsw"></i> Ruhetag</div>';
  h+='<div class="hzd">'+dayBlock(HZ.sel)+'</div>';
  const prev=document.getElementById('hzz');const sx=prev&&!$('#sheetWrap').hidden?prev.scrollLeft:null;
  openSheet(h+'<button class="btn full mt" data-a="sheet-close">Schließen</button>');
@@ -1267,6 +1280,7 @@ function dayBlock(k){
  let h='<h2>'+fmtDate(k)+'</h2><div class="g3"><div><div class="big">'+list.length+'</div><div class="sub">Einträge</div></div><div><div class="big" style="color:'+(d.sleep!=null?sleepColor(d.sleep):'inherit')+'">'+(d.sleep!=null?fmtN(d.sleep)+' h':'–')+'</div><div class="sub">Schlaf</div></div><div><div class="big">'+(d.weight!=null?fmtN(d.weight):'–')+'</div><div class="sub">Gewicht (kg)</div></div></div>';
  const mins=list.reduce((a,w)=>a+(+w.minutes||0),0),vol=list.reduce((a,w)=>a+wVolume(w),0),sets=list.reduce((a,w)=>a+wSets(w),0);
  h+='<div class="g3 mt"><div><div class="big">'+(mins?(mins>=60?Math.floor(mins/60)+':'+String(mins%60).padStart(2,'0')+' h':mins+' Min'):'–')+'</div><div class="sub">Trainingszeit</div></div><div><div class="big">'+(vol?fmtN(Math.round(vol)):'–')+'</div><div class="sub">kg bewegt</div></div><div><div class="big">'+(sets||'–')+'</div><div class="sub">Sätze</div></div></div>';
+ if(d.rest)h+='<p class="sub mt">'+REST_IC+' Ruhetag</p>';
  const pd=(d.pain||[]).filter(p=>p.l>0);if(pd.length)h+='<p class="sub mt">🩹 Beschwerden: '+esc(pd.map(p=>p.a+' '+p.l+'/5').join(', '))+'</p>';
  if(pl.length)h+='<p class="sub mt">Geplant: '+pl.map(it=>esc(itemName(it))).join(', ')+'</p>';
  h+='<div class="list mt">'+(list.length?list.map(wRow).join(''):'<div class="empty">Kein Training an diesem Tag.</div>')+'</div>';
@@ -1290,7 +1304,7 @@ function vKal(){
  const last=new Date(m0.getFullYear(),m0.getMonth()+1,0);const end=addDays(monday(last),6);
  for(let d=first;d<=end;d=addDays(d,1)){const k=dkey(d);const list=bd.get(k)||[];const planned=k>=tk?openPlanned(d):[];
   const cls=[d.getMonth()!==m0.getMonth()?'out':'',k===tk?'today':'',k===S.calSel?'sel':''].join(' ');
-  const ch=list.map(calChip).concat(planned.map(it=>{const c=esc(colorOf(it.t));return '<span class="cc pl" style="border-color:'+c+';color:'+c+'">'+esc(shortOf(it.t))+'</span>'}));
+  const ch=(isRest(k)?['<span class="cc rst">Ruhe</span>']:[]).concat(list.map(calChip)).concat(planned.map(it=>{const c=esc(colorOf(it.t));return '<span class="cc pl" style="border-color:'+c+';color:'+c+'">'+esc(shortOf(it.t))+'</span>'}));
   h+='<button class="'+cls+'" data-a="cal-day" data-d="'+k+'" aria-label="'+fmtDate(k)+(list.length?': '+esc(list.map(w=>w.name).join(', ')):'')+'"><span class="dn2">'+d.getDate()+'</span><span class="ccs">'+ch.slice(0,3).join('')+(ch.length>3?'<span class="more">+'+(ch.length-3)+'</span>':'')+'</span></button>'}
  h+='</div>';
  const inMonth=workouts().filter(w=>parseKey(w.date).getMonth()===m0.getMonth()&&parseKey(w.date).getFullYear()===m0.getFullYear());
@@ -1299,6 +1313,7 @@ function vKal(){
  // day detail
  const k=S.calSel,list=bd.get(k)||[],sel=parseKey(k);
  h+='<div class="card"><h2>'+fmtDate(k)+'</h2>';
+ if(isRest(k))h+='<div class="restb"><span style="font-size:22px">'+REST_IC+'</span><div class="grow"><b>Ruhetag</b><div class="sub">Zählt nicht als Lücke in deiner Serie.</div></div></div>';
  const pl=planFor(sel);
  const canMove=k>=dkey(addDays(parseKey(tk),-7));
  if(pl.length){h+='<p class="sub" style="margin-bottom:4px">Geplant</p>';
@@ -1308,7 +1323,7 @@ function vKal(){
  h+='<div class="list">'+(list.length?list.map(wRow).join(''):'<div class="empty">'+(k>tk?'Noch in der Zukunft.':'Kein Eintrag an diesem Tag.')+'</div>')+'</div>';
  if(k>=tk)h+='<button class="btn full" data-a="plan-add" data-d="'+k+'">+ Einheit planen</button>';
  if(k<=tk)h+='<button class="btn full pri" data-a="add-day" data-d="'+k+'">+ Eintrag für diesen Tag</button>';
- h+='</div>';
+ h+=restBtn(k,true)+'</div>';
  if(k<=tk)h+=checkin(k,'Schlaf & Gewicht an diesem Tag');
  return h;
 }
@@ -1736,6 +1751,7 @@ const A={
  'w-edit':b=>{const w=all('workouts').get(b.dataset.id);if(w)editWorkout(w)},
  'w-del':async b=>{const w=all('workouts').get(b.dataset.id);if(!w)return;if(!await ask(w.name+' vom '+fmtShort(w.date)+' wirklich löschen? Das kann nicht rückgängig gemacht werden.','Löschen',true))return;del('workouts',w.id);closeSheet();render(true);toast('Gelöscht')},
  goday:b=>{closeSheet();S.calSel=b.dataset.d;const d=parseKey(b.dataset.d);S.calMonth=new Date(d.getFullYear(),d.getMonth(),1);location.hash='#kalender'},
+ 'rest-day':b=>{const k=b.dataset.d,on=!isRest(k);if($('#sheetWrap')&&!$('#sheetWrap').hidden&&b.closest('#sheet'))closeSheet();putDay(k,{rest:on});render(true);toast(on?'Ruhetag am '+fmtShort(k)+' eingetragen':'Ruhetag aufgehoben')},
  'ci-save':b=>{
   const k=b.dataset.d,sl=num($('#ciSleep').value),wt=num($('#ciWeight').value);
   if(sl!=null&&(sl<0||sl>24)){toast('Schlaf bitte in Stunden (0–24)');return}
