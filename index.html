@@ -38,6 +38,7 @@ a{color:var(--acc)}
 .btn.sm{min-height:36px;padding:0 12px;font-size:14px;border-radius:10px}
 .ib{min-width:40px;min-height:40px;border-radius:10px;display:inline-grid;place-items:center;background:var(--card2);font-weight:700}
 .ib svg{width:20px;height:20px}
+.li>svg{width:18px;height:18px;flex:none}
 .ib.danger{color:var(--bad)}
 input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 12px;width:100%}
 input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acc);flex:none;margin:0}
@@ -1568,7 +1569,7 @@ function gameStats(ws){
  const games=ws.filter(w=>w.tid==='game');
  let h='<div class="card"><h2>Spiele</h2>';
  if(!games.length)return h+'<div class="empty">Trage Spiele mit Ergebnis und deinen Toren ein, dann siehst du hier Siege, Tore und deine Form.</div></div>';
- h+='<button class="li" data-a="gs-full" style="margin-bottom:10px"><span style="font-size:20px;width:28px;text-align:center">📊</span><div class="grow"><b>Alle Spielstatistiken</b><span class="sub">Quoten, 7m, Abwehr, Strafen, Gegner, Saison</span></div>'+IC.right+'</button>';
+ h+='<button class="li" data-a="gs-full" style="margin-bottom:10px"><span style="font-size:20px;width:28px;text-align:center">📊</span><div class="grow"><b>Alle Spielstatistiken</b><span class="sub">Quoten, 7m, Abwehr, Strafen, Gegner, Saison</span></div></button>';
  const res=games.map(g=>({g,s:gameScore(g)})).filter(x=>x.s);
  const cnt={S:0,U:0,N:0};let diff=0;for(const x of res){cnt[x.s.o]++;diff+=x.s.us-x.s.them}
  const wg=games.filter(g=>g.goals!=null&&g.goals!=='');const tot=wg.reduce((a,g)=>a+(+g.goals||0),0);
