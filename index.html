@@ -265,6 +265,17 @@ tr.done .chk{background:var(--ok);color:#03170b}
 #rest .t{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;flex:1;text-align:center}
 #rest .lb{font-size:11px;color:#9cc3ff;display:block;font-weight:600}
 #restBar{position:absolute;left:0;bottom:0;height:4px;background:var(--acc);width:0}
+#xt{position:fixed;left:12px;right:12px;bottom:calc(var(--sb) + 12px);z-index:61;max-width:536px;margin:0 auto;background:#1b2a1f;border:1px solid #2f5a3b;border-radius:16px;padding:10px 12px;display:flex;align-items:center;gap:10px;overflow:hidden;box-shadow:0 10px 30px #0008}
+#xt[hidden]{display:none}
+#xt.prep{background:#2a2414;border-color:#5a4a20}
+#xt .t{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;flex:1;text-align:center;line-height:1.05}
+#xt .lb{font-size:11px;color:#9fe3b4;display:block;font-weight:600;overflow-wrap:anywhere}
+#xt.prep .lb{color:#f3d27a}
+#xtBar{position:absolute;left:0;bottom:0;height:4px;width:100%;background:#2fbf71;transform:scaleX(0);transform-origin:left}
+.tcell{display:flex;align-items:center;gap:4px}
+.tcell input{min-width:0;flex:1}
+.tplay{flex:none;width:30px;height:30px;border-radius:9px;background:#1f3a2a;color:#5fe39a;display:grid;place-items:center;font-size:13px}
+.tplay:active{background:#29513a}
 /* sheet, dialog, toast */
 #sheetWrap{position:fixed;inset:0;z-index:70}
 .scrim{position:absolute;inset:0;background:rgba(0,0,0,.62)}
@@ -1653,7 +1664,8 @@ function exCard(e,i){
  h+='<table class="sets"><colgroup><col class="c-no"><col span="'+cols.length+'"><col class="c-ok"></colgroup><thead><tr><th>Satz</th>'+cols.map(c=>'<th>'+c+'</th>').join('')+'<th>✓</th></tr></thead><tbody>';
  e.sets.forEach((st,j)=>{
   h+='<tr class="'+(st.done?'done':'')+'"><td><button class="sn '+(st.w?'w':'')+'" data-a="set-w" data-i="'+i+'" data-j="'+j+'" aria-label="Aufwärmsatz umschalten">'+(st.w?'W':setNo(e,j))+'</button></td>';
-  for(const f of fields(k))h+='<td><input inputmode="decimal" enterkeyhint="done" data-in="set" data-i="'+i+'" data-j="'+j+'" data-f="'+f+'" value="'+esc(st[f])+'" placeholder="'+esc((st.ph||{})[f]||'')+'" aria-label="'+(f==='kg'?'Gewicht':f==='reps'?'Wiederholungen':'Sekunden')+' Satz '+(j+1)+'"></td>';
+  for(const f of fields(k)){const inp='<input inputmode="decimal" enterkeyhint="done" data-in="set" data-i="'+i+'" data-j="'+j+'" data-f="'+f+'" value="'+esc(st[f])+'" placeholder="'+esc((st.ph||{})[f]||'')+'" aria-label="'+(f==='kg'?'Gewicht':f==='reps'?'Wiederholungen':'Sekunden')+' Satz '+(j+1)+'">';
+   h+='<td>'+(k==='time'&&!st.done&&!S.sess.manual?'<div class="tcell">'+inp+'<button class="tplay" data-a="xt-go" data-i="'+i+'" data-j="'+j+'" aria-label="Timer für Satz '+(j+1)+' starten">▶</button></div>':inp)+'</td>'}
   h+='<td><button class="chk" data-a="set-done" data-i="'+i+'" data-j="'+j+'" aria-label="Satz '+(j+1)+' abhaken">'+IC.check+'</button></td></tr>';
  });
  h+='</tbody></table><button class="btn full sm" data-a="set-add" data-i="'+i+'">+ Satz</button></div>';
@@ -1741,12 +1753,59 @@ function tickRest(){
  if(!R.end){el.hidden=true;clearInterval(R.iv);return}
  const left=(R.end-Date.now())/1000;
  if(left<=0){R.end=0;clearInterval(R.iv);el.hidden=true;beep();toast('Pause vorbei – nächster Satz');return}
+ if(left<=3&&R.total>5){const c=Math.ceil(left);if(R.lt!==c){R.lt=c;snd('tick')}}
  el.hidden=!(S.sess&&S.sessOpen);
  $('#restT').textContent=mmss(Math.ceil(left));
  $('#restBar').style.transform='scaleX('+(1-left/Math.max(1,R.total)).toFixed(3)+')';
 }
 let AC=null;
-document.addEventListener('pointerdown',()=>{try{if(!AC){const A=window.AudioContext||window.webkitAudioContext;if(A)AC=new A()}if(AC&&AC.state==='suspended')AC.resume().catch(()=>{})}catch(e){}},{passive:true});
+document.addEventListener('pointerdown',()=>{try{if(!AC){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}const A=window.AudioContext||window.webkitAudioContext;if(A)AC=new A()}if(AC&&AC.state==='suspended')AC.resume().catch(()=>{})}catch(e){}},{passive:true});
+function tone(fr,at,dur,vol,type){if(!AC)return;const t=AC.currentTime+at,os=AC.createOscillator(),g=AC.createGain();os.type=type||'sine';os.frequency.value=fr;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol||.35,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+dur);os.connect(g);g.connect(AC.destination);os.start(t);os.stop(t+dur+.02)}
+function snd(kind){
+ if(kind==='done')try{if(navigator.vibrate)navigator.vibrate([150,80,150,80,300])}catch(e){}
+ if(!S.cfg.settings.sound||!AC)return;
+ try{if(AC.state==='suspended')AC.resume();
+  if(kind==='tick')tone(660,0,.12,.3);
+  else if(kind==='go')tone(988,0,.35,.4);
+  else if(kind==='done'){tone(784,0,.18,.4,'triangle');tone(988,.16,.18,.4,'triangle');tone(1319,.32,.5,.45,'triangle')}
+ }catch(e){}
+}
+/* Zeit-Timer für Halteübungen (Plank usw.) */
+const XT={i:-1,j:-1,total:0,start:0,prep:0,iv:null,last:null,wl:null};
+async function xtLock(on){try{if(on&&navigator.wakeLock&&!XT.wl)XT.wl=await navigator.wakeLock.request('screen');if(!on&&XT.wl){XT.wl.release();XT.wl=null}}catch(e){}}
+function xtStart(i,j){
+ const e=S.sess&&S.sess.exercises[i];if(!e)return;const st=e.sets[j];
+ const sec=num(st.sec)||num((st.ph||{}).sec)||e.max||e.min||30;
+ if(R.end){R.end=0;tickRest()}
+ clearInterval(XT.iv);Object.assign(XT,{i,j,total:Math.max(1,Math.round(sec)),prep:Date.now()+3000,start:0,last:null});
+ XT.iv=setInterval(xtTick,100);xtLock(true);xtTick();
+}
+function xtStop(save){
+ clearInterval(XT.iv);xtLock(false);const el=$('#xt');if(el)el.hidden=true;
+ const e=S.sess&&S.sess.exercises[XT.i],st=e&&e.sets[XT.j];const done=save&&st&&!st.done;
+ if(done){const sec=save==='full'?XT.total:Math.max(1,Math.round((Date.now()-XT.start)/1000));st.sec=String(sec);
+  const b=document.createElement('button');b.dataset.i=XT.i;b.dataset.j=XT.j;A['set-done'](b)}
+ XT.i=-1;XT.start=0;return done;
+}
+function xtTick(){
+ let el=$('#xt');
+ if(!el){el=document.createElement('div');el.id='xt';el.innerHTML='<button class="ib" data-a="xt-stop" aria-label="Timer abbrechen">✕</button><div class="t"><span class="lb" id="xtL"></span><span id="xtT">0:00</span></div><button class="btn sm" data-a="xt-end">Fertig</button><i id="xtBar"></i>';document.body.appendChild(el)}
+ const e=S.sess&&S.sess.exercises[XT.i];if(!e){xtStop(false);return}
+ el.hidden=!S.sessOpen;const now=Date.now();
+ if(!XT.start){
+  const left=Math.ceil((XT.prep-now)/1000);el.classList.add('prep');
+  $('#xtL').textContent=e.name+' – bereit machen';$('#xtT').textContent=left>0?left:'Los!';$('#xtBar').style.transform='scaleX(0)';
+  if(left>0&&XT.last!=='p'+left){XT.last='p'+left;snd('tick')}
+  if(now>=XT.prep){XT.start=now;XT.last=null;snd('go')}
+  return;
+ }
+ el.classList.remove('prep');
+ const left=XT.total-(now-XT.start)/1000;
+ if(left<=0){snd('done');const n=e.name;xtStop('full');toast(n+' geschafft! 💪');return}
+ const sl=Math.ceil(left);
+ $('#xtL').textContent=e.name+' · Satz '+(XT.j+1);$('#xtT').textContent=mmss(sl);$('#xtBar').style.transform='scaleX('+(1-left/XT.total).toFixed(3)+')';
+ if(sl<=3&&XT.last!==sl){XT.last=sl;snd('tick')}
+}
 function beep(){
  try{if(navigator.vibrate)navigator.vibrate([200,100,200])}catch(e){}
  if(!S.cfg.settings.sound||!AC)return;
@@ -1980,6 +2039,9 @@ const A={
  'exm-down':b=>{const i=+b.dataset.i,x=S.sess.exercises;if(i<x.length-1){[x[i+1],x[i]]=[x[i],x[i+1]]}closeSheet();saveDraft();renderSess()},
  'exm-pop':b=>{const e=sessEx(b);if(e.sets.length>1)e.sets.pop();else toast('Mindestens ein Satz');closeSheet();saveDraft();renderSess()},
  'exm-del':async b=>{const i=+b.dataset.i;if(!await ask(S.sess.exercises[i].name+' aus diesem Workout entfernen?','Entfernen',true))return;S.sess.exercises.splice(i,1);closeSheet();saveDraft();renderSess()},
+ 'xt-go':b=>{xtStart(+b.dataset.i,+b.dataset.j)},
+ 'xt-stop':()=>{xtStop(false);toast('Timer abgebrochen')},
+ 'xt-end':()=>{if(!XT.start){xtStop(false);return}const n=(S.sess.exercises[XT.i]||{}).name;snd('done');if(xtStop('part'))toast(n+' gespeichert')},
  'rest-m':()=>{if(R.end){R.end-=15000;tickRest()}},
  'rest-p':()=>{if(R.end){R.end+=15000;R.total+=15;tickRest()}},
  'rest-skip':()=>{R.end=0;tickRest()},
