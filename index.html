@@ -265,13 +265,33 @@ tr.done .chk{background:var(--ok);color:#03170b}
 #rest .t{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;flex:1;text-align:center}
 #rest .lb{font-size:11px;color:#9cc3ff;display:block;font-weight:600}
 #restBar{position:absolute;left:0;bottom:0;height:4px;background:var(--acc);width:0}
-#xt{position:fixed;left:12px;right:12px;bottom:calc(var(--sb) + 12px);z-index:61;max-width:536px;margin:0 auto;background:#1b2a1f;border:1px solid #2f5a3b;border-radius:16px;padding:10px 12px;display:flex;align-items:center;gap:10px;overflow:hidden;box-shadow:0 10px 30px #0008}
+#xt{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:24px;background:rgba(6,8,11,.78);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 #xt[hidden]{display:none}
-#xt.prep{background:#2a2414;border-color:#5a4a20}
-#xt .t{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;flex:1;text-align:center;line-height:1.05}
-#xt .lb{font-size:11px;color:#9fe3b4;display:block;font-weight:600;overflow-wrap:anywhere}
-#xt.prep .lb{color:#f3d27a}
-#xtBar{position:absolute;left:0;bottom:0;height:4px;width:100%;background:#2fbf71;transform:scaleX(0);transform-origin:left}
+#xt .xc{width:min(320px,100%);display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+#xt .xl{font-size:17px;font-weight:800;overflow-wrap:anywhere;hyphens:auto}
+#xt .xs{font-size:13px;color:var(--mute);margin-top:-10px;min-height:18px}
+#xt .xring{position:relative;width:min(260px,68vw);aspect-ratio:1}
+#xt .xring svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+#xt .trk{stroke:#232933}
+#xt .prg{stroke:#2fbf71;transition:stroke-dashoffset 120ms linear,stroke 300ms ease;filter:drop-shadow(0 0 10px rgba(47,191,113,.45))}
+#xt.prep .prg{stroke:#f5a524;filter:drop-shadow(0 0 10px rgba(245,165,36,.45))}
+#xt.hot .prg{stroke:#ff5468;filter:drop-shadow(0 0 12px rgba(255,84,104,.55))}
+#xt .num{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(44px,17vw,68px);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-1px;transition:opacity 150ms ease}
+#xt.prep .num{color:#f5c451}
+#xt.hot .num{color:#ff7a8a}
+#xt.hot .xring{animation:xtPulse 1s cubic-bezier(0.23,1,0.32,1) infinite}
+@keyframes xtPulse{0%{transform:scale(1)}18%{transform:scale(1.045)}100%{transform:scale(1)}}
+#xt .ok{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+#xt .ok svg{width:42%;height:42%;transform:none}
+#xt .ok path{stroke:#2fbf71;stroke-dasharray:40;stroke-dashoffset:40}
+#xt.fin .num{opacity:0}
+#xt.fin .prg{stroke:#2fbf71;filter:drop-shadow(0 0 16px rgba(47,191,113,.7))}
+#xt.fin .ok path{stroke-dashoffset:0;transition:stroke-dashoffset 420ms cubic-bezier(0.23,1,0.32,1) 60ms}
+#xt .burst{position:absolute;inset:0;border-radius:50%;border:3px solid #2fbf71;opacity:0;pointer-events:none}
+#xt .xb{display:flex;gap:10px;width:100%;margin-top:6px}
+#xt .xb .btn{flex:1}
+#xt.fin .xb{opacity:0;pointer-events:none;transition:opacity 150ms ease}
+@media (prefers-reduced-motion: reduce){#xt.hot .xring{animation:none}#xt.fin .ok path{transition-duration:0ms}}
 .tcell{display:flex;align-items:center;gap:4px}
 .tcell input{min-width:0;flex:1}
 .tplay{flex:none;width:30px;height:30px;border-radius:9px;background:#1f3a2a;color:#5fe39a;display:grid;place-items:center;font-size:13px}
@@ -1771,40 +1791,71 @@ function snd(kind){
  }catch(e){}
 }
 /* Zeit-Timer für Halteübungen (Plank usw.) */
-const XT={i:-1,j:-1,total:0,start:0,prep:0,iv:null,last:null,wl:null};
+const XT={i:-1,j:-1,total:0,start:0,prep:0,iv:null,last:null,wl:null,ht:null};
 async function xtLock(on){try{if(on&&navigator.wakeLock&&!XT.wl)XT.wl=await navigator.wakeLock.request('screen');if(!on&&XT.wl){XT.wl.release();XT.wl=null}}catch(e){}}
 function xtStart(i,j){
  const e=S.sess&&S.sess.exercises[i];if(!e)return;const st=e.sets[j];
  const sec=num(st.sec)||num((st.ph||{}).sec)||e.max||e.min||30;
  if(R.end){R.end=0;tickRest()}
  clearInterval(XT.iv);Object.assign(XT,{i,j,total:Math.max(1,Math.round(sec)),prep:Date.now()+3000,start:0,last:null});
- XT.iv=setInterval(xtTick,100);xtLock(true);xtTick();
+ xtShow();XT.iv=setInterval(xtTick,100);xtLock(true);xtTick();
 }
+const XC=2*Math.PI*104;
+function xtEl(){
+ let el=$('#xt');if(el)return el;
+ el=document.createElement('div');el.id='xt';el.hidden=true;el.setAttribute('role','dialog');el.setAttribute('aria-label','Timer');
+ el.innerHTML='<div class="xc"><div class="xl" id="xtL"></div><div class="xs" id="xtS"></div><div class="xring"><svg viewBox="0 0 240 240" aria-hidden="true"><circle class="trk" cx="120" cy="120" r="104" fill="none" stroke-width="14"/><circle class="prg" id="xtP" cx="120" cy="120" r="104" fill="none" stroke-width="14" stroke-linecap="round" stroke-dasharray="'+XC.toFixed(1)+'" stroke-dashoffset="'+XC.toFixed(1)+'"/></svg><div class="num" id="xtT" aria-live="polite">3</div><div class="ok"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M10 21l7 7 14-15" fill="none" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><i class="burst" id="xtB"></i></div><div class="xb"><button class="btn" data-a="xt-stop">Abbrechen</button><button class="btn pri" data-a="xt-end">Fertig</button></div></div>';
+ document.body.appendChild(el);return el;
+}
+function xtShow(){
+ const el=xtEl();clearTimeout(XT.ht);el.classList.remove('fin','hot');el.classList.add('prep');$('#xtP').style.strokeDashoffset=XC;el.hidden=false;
+ anim(el,[{opacity:0},{opacity:1}],{duration:200,easing:EASE_OUT});
+ if(!RM.matches)anim(el.querySelector('.xc'),[{transform:'scale(0.92)',opacity:0},{transform:'scale(1)',opacity:1}],{duration:320,easing:EASE_OUT});
+}
+function xtHide(delay){
+ const el=$('#xt');if(!el)return;clearTimeout(XT.ht);
+ XT.ht=setTimeout(()=>{const a=anim(el,[{opacity:1},{opacity:0}],{duration:200,easing:EASE_OUT});
+  if(!RM.matches)anim(el.querySelector('.xc'),[{transform:'scale(1)'},{transform:'scale(0.96)'}],{duration:200,easing:EASE_OUT});
+  const done=()=>{el.hidden=true;el.classList.remove('fin','hot','prep')};if(a)a.onfinish=done;else done()},delay||0);
+}
+function xtPop(big){const n=$('#xtT');if(!n||RM.matches)return;anim(n,big?[{transform:'scale(1.6)',opacity:0},{transform:'scale(1)',opacity:1}]:[{transform:'scale(1.18)'},{transform:'scale(1)'}],{duration:big?340:240,easing:EASE_OUT})}
 function xtStop(save){
- clearInterval(XT.iv);xtLock(false);const el=$('#xt');if(el)el.hidden=true;
+ clearInterval(XT.iv);xtLock(false);
  const e=S.sess&&S.sess.exercises[XT.i],st=e&&e.sets[XT.j];const done=save&&st&&!st.done;
  if(done){const sec=save==='full'?XT.total:Math.max(1,Math.round((Date.now()-XT.start)/1000));st.sec=String(sec);
   const b=document.createElement('button');b.dataset.i=XT.i;b.dataset.j=XT.j;A['set-done'](b)}
  XT.i=-1;XT.start=0;return done;
 }
+function xtFinish(save){
+ const el=xtEl(),e=S.sess&&S.sess.exercises[XT.i],n=e?e.name:'',j=XT.j;
+ const sec=save==='full'?XT.total:Math.max(1,Math.round((Date.now()-XT.start)/1000));
+ snd('done');const ok=xtStop(save);
+ el.classList.remove('prep','hot');el.classList.add('fin');$('#xtP').style.strokeDashoffset=0;
+ $('#xtL').textContent='Geschafft! 💪';$('#xtS').textContent=n+' · Satz '+(j+1)+' · '+sec+' Sek.';
+ if(!RM.matches){anim($('#xtB'),[{transform:'scale(1)',opacity:.8},{transform:'scale(1.35)',opacity:0}],{duration:650,easing:EASE_OUT});
+  anim(el.querySelector('.xring'),[{transform:'scale(1)'},{transform:'scale(1.06)'},{transform:'scale(1)'}],{duration:420,easing:EASE_OUT})}
+ xtHide(1300);return ok;
+}
 function xtTick(){
- let el=$('#xt');
- if(!el){el=document.createElement('div');el.id='xt';el.innerHTML='<button class="ib" data-a="xt-stop" aria-label="Timer abbrechen">✕</button><div class="t"><span class="lb" id="xtL"></span><span id="xtT">0:00</span></div><button class="btn sm" data-a="xt-end">Fertig</button><i id="xtBar"></i>';document.body.appendChild(el)}
- const e=S.sess&&S.sess.exercises[XT.i];if(!e){xtStop(false);return}
- el.hidden=!S.sessOpen;const now=Date.now();
+ const el=xtEl();
+ const e=S.sess&&S.sess.exercises[XT.i];if(!e){xtStop(false);xtHide(0);return}
+ if(el.hidden&&S.sessOpen&&!el.classList.contains('fin'))el.hidden=false;
+ if(!S.sessOpen)el.hidden=true;
+ const now=Date.now();
  if(!XT.start){
-  const left=Math.ceil((XT.prep-now)/1000);el.classList.add('prep');
-  $('#xtL').textContent=e.name+' – bereit machen';$('#xtT').textContent=left>0?left:'Los!';$('#xtBar').style.transform='scaleX(0)';
-  if(left>0&&XT.last!=='p'+left){XT.last='p'+left;snd('tick')}
-  if(now>=XT.prep){XT.start=now;XT.last=null;snd('go')}
+  const left=Math.ceil((XT.prep-now)/1000);
+  $('#xtL').textContent=e.name;$('#xtS').textContent='Bereit machen …';
+  if(left>0&&XT.last!=='p'+left){XT.last='p'+left;$('#xtT').textContent=left;xtPop(true);snd('tick')}
+  if(now>=XT.prep){XT.start=now;XT.last=null;el.classList.remove('prep');$('#xtT').textContent='Los!';xtPop(true);snd('go');$('#xtS').textContent='Satz '+(XT.j+1)+' von '+e.sets.length}
   return;
  }
- el.classList.remove('prep');
- const left=XT.total-(now-XT.start)/1000;
- if(left<=0){snd('done');const n=e.name;xtStop('full');toast(n+' geschafft! 💪');return}
+ const el2=now-XT.start,left=XT.total-el2/1000;
+ if(left<=0){xtFinish('full');return}
  const sl=Math.ceil(left);
- $('#xtL').textContent=e.name+' · Satz '+(XT.j+1);$('#xtT').textContent=mmss(sl);$('#xtBar').style.transform='scaleX('+(1-left/XT.total).toFixed(3)+')';
- if(sl<=3&&XT.last!==sl){XT.last=sl;snd('tick')}
+ $('#xtP').style.strokeDashoffset=(XC*(left/XT.total)).toFixed(1);
+ if(el2>700){$('#xtT').textContent=mmss(sl);$('#xtS').textContent='Satz '+(XT.j+1)+' von '+e.sets.length}
+ el.classList.toggle('hot',sl<=3);
+ if(sl<=3&&XT.last!==sl){XT.last=sl;snd('tick');xtPop(false)}
 }
 function beep(){
  try{if(navigator.vibrate)navigator.vibrate([200,100,200])}catch(e){}
@@ -2040,8 +2091,8 @@ const A={
  'exm-pop':b=>{const e=sessEx(b);if(e.sets.length>1)e.sets.pop();else toast('Mindestens ein Satz');closeSheet();saveDraft();renderSess()},
  'exm-del':async b=>{const i=+b.dataset.i;if(!await ask(S.sess.exercises[i].name+' aus diesem Workout entfernen?','Entfernen',true))return;S.sess.exercises.splice(i,1);closeSheet();saveDraft();renderSess()},
  'xt-go':b=>{xtStart(+b.dataset.i,+b.dataset.j)},
- 'xt-stop':()=>{xtStop(false);toast('Timer abgebrochen')},
- 'xt-end':()=>{if(!XT.start){xtStop(false);return}const n=(S.sess.exercises[XT.i]||{}).name;snd('done');if(xtStop('part'))toast(n+' gespeichert')},
+ 'xt-stop':()=>{xtStop(false);xtHide(0);toast('Timer abgebrochen')},
+ 'xt-end':()=>{if(XT.i<0)return;if(!XT.start){xtStop(false);xtHide(0);return}xtFinish('part')},
  'rest-m':()=>{if(R.end){R.end-=15000;tickRest()}},
  'rest-p':()=>{if(R.end){R.end+=15000;R.total+=15;tickRest()}},
  'rest-skip':()=>{R.end=0;tickRest()},
