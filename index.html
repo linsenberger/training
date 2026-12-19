@@ -497,7 +497,9 @@ const DEF={v:1,
  modeDefault:'sat',weekModes:{},
  settings:{step:2.5,weekGoal:6,sound:true}
 };
-const ACT={team:{name:'Mannschaftstraining',short:'Team',color:'#a78bfa',min:90,info:''},game:{name:'Spiel',short:'Spiel',color:'#3ddc84',min:60,info:''}};
+const ACT={team:{name:'Mannschaftstraining',short:'Team',color:'#a78bfa',min:90,info:''},game:{name:'Spiel',short:'Spiel',color:'#3ddc84',min:60,info:''},sauna:{name:'Sauna',short:'Sauna',color:'#ff8a4c',min:75,info:'2–3 Gänge à 8–12 Min, danach kalt abkühlen und 10–15 Min ruhen. Viel trinken.'}};
+const COOL=[['','–'],['dusche','Kalte Dusche'],['becken','Tauchbecken'],['luft','Frische Luft']];
+function saunaLine(w){const p=[];if(num(w.rounds))p.push(w.rounds+(w.rounds==1?' Gang':' Gänge')+(num(w.rmin)?' à '+w.rmin+' Min':''));if(num(w.temp))p.push(w.temp+' °C');const c=COOL.find(x=>x[0]===w.cool&&x[0]);if(c)p.push(c[1]);if(!p.length&&w.minutes)p.push(w.minutes+' Min');return p.join(' · ')}
 const ACT_DEF=JSON.parse(JSON.stringify(ACT));
 function applyAct(){const o=(S.cfg&&S.cfg.act)||{};for(const k of Object.keys(ACT_DEF)){const v=o[k]||{};Object.assign(ACT[k],ACT_DEF[k]);for(const f of ['name','short','color','info'])if(typeof v[f]==='string'&&v[f].trim())ACT[k][f]=v[f];if(+v.min>0)ACT[k].min=Math.round(+v.min)}}
 const SHORT={push:'Push',pull:'Pull',ges:'Kraft',spr:'Sprung',stab:'Stabi'};
@@ -771,7 +773,7 @@ function streaks(){
  let guard=0;while(guard++<520&&wc(m)>=goal){ws++;m=addDays(m,-7)}
  return {ds,best,ws,cur,goal};
 }
-function heatLevel(list){let s=0;for(const w of list||[])s+=w.tid==='game'?3:w.tid==='team'?2:(wSets(w)>=10?3:2);return s===0?0:s<=2?1:s<=3?2:s<=5?3:4}
+function heatLevel(list){let s=0;for(const w of list||[])s+=w.tid==='game'?3:w.tid==='team'?2:w.tid==='sauna'?1:(wSets(w)>=10?3:2);return s===0?0:s<=2?1:s<=3?2:s<=5?3:4}
 function bestOf(e,metric){
  const ss=(e.sets||[]).filter(s=>s.done&&!s.w);if(!ss.length)return null;
  if(e.kind==='kg'){if(metric==='e1rm'){let b=null;for(const s of ss){const kg=num(s.kg),r=num(s.reps);if(kg==null||!r)continue;const v=kg*(1+Math.min(r,12)/30);if(b==null||v>b)b=v}return b}
@@ -1208,6 +1210,7 @@ function wrSheet(off){
  h+='<p class="sub" style="margin-top:4px">▲▼ = Vergleich zur Woche davor</p>';
  const lines=[];
  lines.push(['🏆','Rekorde',prs.length?prs.map(p=>p.name+' '+(p.kind==='kg'?fmtN(p.v)+' kg':p.kind==='reps'?p.v+' Wdh.':fmtN(p.v)+' s')).join(', '):'Keine neuen']);
+ {const sa=cur.ws.filter(w=>w.tid==='sauna');if(sa.length)lines.push(['🧖','Sauna',sa.length+'× ('+sa.reduce((a,w)=>a+(+w.minutes||0),0)+' Min)'])}
  if(games.length){const c={S:0,U:0,N:0};for(const g of games)if(g.s)c[g.s.o]++;const goals=games.reduce((a,g)=>a+(+g.w.goals||0),0);lines.push(['🤾','Spiele',games.length+' ('+c.S+' S · '+c.U+' U · '+c.N+' N), '+goals+' Tore'])}
  lines.push(['😴','Schlaf',cur.sleep!=null?'Ø '+fmtN(Math.round(cur.sleep*10)/10)+' h, '+cur.sleepOk+'/'+cur.sleepN+' Nächte im Ziel':'Nicht eingetragen']);
  if(cur.wLast!=null)lines.push(['⚖️','Gewicht',fmtN(cur.wLast)+' kg'+(cur.wFirst!=null&&cur.wFirst!==cur.wLast?' ('+(cur.wLast>cur.wFirst?'+':'')+fmtN(Math.round((cur.wLast-cur.wFirst)*10)/10)+' kg)':'')]);
@@ -1260,7 +1263,7 @@ function calChip(w){
  return '<span class="cc" style="background:'+esc(wColor(w))+'">'+esc(shortOf(w.tid))+'</span>';
 }
 function wRow(w){
- const sub=w.tid==='game'?gameLine(w):ACT[w.tid]?(w.minutes?w.minutes+' Min':''):wSets(w)+' Sätze'+(wVolume(w)?' · '+fmtN(Math.round(wVolume(w)))+' kg':'')+(w.minutes?' · '+w.minutes+' Min':'');
+ const sub=w.tid==='game'?gameLine(w):w.tid==='sauna'?saunaLine(w):ACT[w.tid]?(w.minutes?w.minutes+' Min':''):wSets(w)+' Sätze'+(wVolume(w)?' · '+fmtN(Math.round(wVolume(w)))+' kg':'')+(w.minutes?' · '+w.minutes+' Min':'');
  return '<button class="li" data-a="wopen" data-id="'+esc(w.id)+'"><i class="bar" style="background:'+esc(wColor(w))+';height:36px"></i><div class="grow"><b>'+esc(w.name)+'</b><span class="sub">'+esc(fmtShort(w.date)+' · '+sub)+(S.outbox['workouts/'+w.id]?' · wird gespeichert':'')+'</span></div><span class="sub">'+IC.right.replace('<svg','<svg width="18" height="18"')+'</span></button>';
 }
 const TRAINC=['#20242c','#1d4a37','#1f7a4d','#29b36a','#4ef08f'];
@@ -1880,6 +1883,12 @@ function wSheet(id){
 function actSheet(t,date,ex,sp){
  const a=ACT[t],se=!ex&&sp?spGet(sp):null,w=ex||(se?{opp:se.opp,venue:se.venue,minutes:se.min||undefined}:{});
  let h='<h2>'+(ex?a.name+' bearbeiten':a.name+' eintragen')+'</h2>'+(a.info&&!ex?'<p class="note" style="white-space:pre-line;margin-bottom:10px">'+esc(a.info)+'</p>':'')+'<div class="g2"><label class="f"><span>Datum</span><input type="date" id="aDate" value="'+esc(w.date||date)+'" max="'+todayKey()+'"></label><label class="f"><span>Dauer (Min)</span><input id="aMin" inputmode="numeric" value="'+esc(w.minutes!=null?w.minutes:a.min)+'"></label></div>';
+ if(t==='sauna'){
+  const v=x=>x!=null&&x!==''?x:'';
+  h+='<div class="stpg">'+stp('aSaR','Gänge',v(w.rounds))+'<div class="stp"><span>Minuten pro Gang</span><div class="stpc"><input id="aSaM" inputmode="numeric" placeholder="10" value="'+esc(v(w.rmin))+'" style="font-size:18px"></div></div></div>';
+  h+='<div class="g2 mt"><label class="f"><span>Temperatur</span><select id="aSaT">'+[['','–'],['60','60 °C (Bio)'],['70','70 °C'],['80','80 °C'],['90','90 °C (Finnisch)'],['100','100 °C']].map(([k,l])=>'<option value="'+k+'"'+(String(w.temp||'')===k?' selected':'')+'>'+l+'</option>').join('')+'</select></label><label class="f"><span>Abkühlung</span><select id="aSaC">'+COOL.map(([k,l])=>'<option value="'+k+'"'+((w.cool||'')===k?' selected':'')+'>'+l+'</option>').join('')+'</select></label></div>';
+  if(!ex)h+='<p class="sub" style="margin:0 2px 8px">Tipp: nicht direkt nach hartem Training oder am Tag vor dem Spiel – das kostet Kraft. Ideal an Erholungstagen.</p>';
+ }
  if(t==='game'){
   const s=gameScore(w)||{};const v=x=>esc(x!=null&&x!==''?x:'');
   h+='<label class="f"><span>Gegner</span><input id="aOpp" placeholder="z. B. HSG Musterstadt" value="'+v(w.opp)+'"></label>';
@@ -2022,6 +2031,7 @@ const A={
   const t=b.dataset.t,id=b.dataset.id||uid8();const old=all('workouts').get(id)||{};
   let date=$('#aDate').value||todayKey();if(date>todayKey())date=todayKey();
   const w={id,tid:t,name:ACT[t].name,date,start:old.start&&old.date===date?old.start:(date===todayKey()?Date.now():parseKey(date).getTime()+18*36e5),minutes:Math.max(0,Math.round(num($('#aMin').value)||0)),note:$('#aNote').value.trim(),v:1};
+  if(t==='sauna'){const n=sel=>{const x=num($(sel).value);return x==null||x<0?null:Math.round(x)};w.rounds=n('#aSaR');w.rmin=n('#aSaM');w.temp=n('#aSaT');w.cool=$('#aSaC').value}
   if(t==='game'){
    const n=sel=>{const x=num($(sel).value);return x==null||x<0?null:Math.round(x)};
    w.us=n('#aUs');w.them=n('#aThem');const ge=readGameFields(w);if(ge){toast(ge);return}
