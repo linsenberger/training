@@ -1,6 +1,6 @@
 // Offline-Unterstützung: speichert die App-Dateien, damit sie auch ohne Internet startet.
 // Deine Trainingsdaten liegen NICHT hier, sondern im Speicher der App auf dem Gerät.
-const CACHE = 'training-v5';
+const CACHE = 'training-v6';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

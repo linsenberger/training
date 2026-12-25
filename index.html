@@ -518,6 +518,12 @@ div.cb,#prost div{background:rgba(40,40,46,.94);border:0;border-radius:32px;box-
 .strk b{font-family:var(--rd);font-size:24px;color:var(--ink)}
 .strk .fl{color:#ff9f0a;width:22px;height:22px;flex:none}
 .kvb b{white-space:normal;text-align:right}
+/* Schalter */
+.swt{flex:none;width:51px;height:31px;border-radius:999px;background:rgba(255,255,255,.2);position:relative;transition:background-color 200ms ease}
+.swt::before{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform 200ms var(--ease-out)}
+.swt.on{background:#30d158}.swt.on::before{transform:translateX(20px)}
+details summary svg{width:16px;height:16px;vertical-align:-3px}
+.tcard .ib.danger{flex:none;color:#ff7a85}
 /* Tagebuch */
 .jrow{padding:10px 0;min-height:56px}
 .jrow+.jrow{border-top:1px solid var(--line)}
@@ -659,7 +665,7 @@ const ACT={team:{name:'Mannschaftstraining',short:'Team',color:'#a78bfa',min:90,
 const COOL=[['','–'],['dusche','Kalte Dusche'],['becken','Tauchbecken'],['luft','Frische Luft']];
 function saunaLine(w){const p=[];if(num(w.rounds))p.push(w.rounds+(w.rounds==1?' Gang':' Gänge')+(num(w.rmin)?' à '+w.rmin+' Min':''));if(num(w.temp))p.push(w.temp+' °C');const c=COOL.find(x=>x[0]===w.cool&&x[0]);if(c)p.push(c[1]);if(!p.length&&w.minutes)p.push(w.minutes+' Min');return p.join(' · ')}
 const ACT_DEF=JSON.parse(JSON.stringify(ACT));
-function applyAct(){const o=(S.cfg&&S.cfg.act)||{};for(const k of Object.keys(ACT_DEF)){const v=o[k]||{};Object.assign(ACT[k],ACT_DEF[k]);for(const f of ['name','short','color','info'])if(typeof v[f]==='string'&&v[f].trim())ACT[k][f]=v[f];if(+v.min>0)ACT[k].min=Math.round(+v.min)}applyRuns()}
+function applyAct(){const o=(S.cfg&&S.cfg.act)||{};for(const k of Object.keys(ACT_DEF)){const v=o[k]||{};Object.assign(ACT[k],ACT_DEF[k]);for(const f of ['name','short','color','info'])if(typeof v[f]==='string'&&v[f].trim())ACT[k][f]=v[f];if(+v.min>0)ACT[k].min=Math.round(+v.min);ACT[k].hid=!!v.del&&!ACT_FIX.includes(k)}applyRuns()}
 const SHORT={push:'Push',pull:'Pull',ges:'Kraft',spr:'Sprung',stab:'Stabi'};
 const autoShort=n=>String(n||'Einheit').split(/[\s&(,]/).filter(Boolean)[0].slice(0,8);
 const MODES=[['sat','Spiel Sa'],['sun','Spiel So'],['none','Kein Spiel']];
@@ -1094,6 +1100,7 @@ function render(force){
  chartRO.disconnect();document.querySelectorAll('#view .chart').forEach(el=>chartRO.observe(el));
  updSync();
 }
+document.addEventListener('toggle',e=>{if(e.target.dataset&&'rdel' in e.target.dataset)S.rdel=e.target.open},true);
 document.addEventListener('focusout',()=>setTimeout(()=>{if(S.pend)render()},60));
 
 function head(title,sub){return '<div class="top"><div><div class="sub">'+esc(sub||'')+'</div><h1>'+esc(title)+'</h1></div><div class="sync" id="syncInfo"></div></div>'}
@@ -1252,7 +1259,7 @@ function removeItem(p){
 function addPlanSheet(k){
  let h='<h2>Einheit hinzufügen</h2><p class="sub">'+fmtDate(k)+' · zusätzlich zu dem, was schon geplant ist</p><div class="list">';
  if(!isRest(k))h+='<button class="li" data-a="rest-day" data-d="'+k+'"><span style="font-size:20px;width:28px;text-align:center">'+REST_IC+'</span><div class="grow"><b>Ruhetag</b><span class="sub">Bewusst frei – deine Serie bleibt erhalten</span></div></button>';
- const opts=[...S.cfg.templates.map(t=>({t:t.id,name:t.name,color:t.color,l:0})),...(tpl('ges')?[{t:'ges',name:nameOf('ges')+' (leicht)',color:colorOf('ges'),l:1}]:[]),...Object.entries(ACT).filter(([,a])=>!a.run).map(([t,a])=>({t,name:a.name,color:a.color,l:0}))];
+ const opts=[...S.cfg.templates.map(t=>({t:t.id,name:t.name,color:t.color,l:0})),...(tpl('ges')?[{t:'ges',name:nameOf('ges')+' (leicht)',color:colorOf('ges'),l:1}]:[]),...Object.entries(ACT).filter(([,a])=>!a.run&&!a.hid).map(([t,a])=>({t,name:a.name,color:a.color,l:0}))];
  for(const o of opts)h+='<button class="li" data-a="wp-add-do" data-d="'+k+'" data-t="'+esc(o.t)+'" data-l="'+o.l+'"><i class="bar" style="background:'+esc(o.color)+';height:30px"></i><div class="grow"><b>'+esc(o.name)+'</b></div></button>';
  h+=runRow(k,'plan');
  openSheet(h+'</div><button class="btn full mt" data-a="sheet-close">Abbrechen</button>');
@@ -1425,6 +1432,37 @@ function goalSave(){
 }
 
 /* ================= Beschwerden ================= */
+/* ---------- Aktivitäten löschen und zurückholen ---------- */
+const ACT_FIX=['team','game'];
+const TRASH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+const delBtn=(id,name)=>'<button class="ib danger" data-a="act-del" data-t="'+esc(id)+'" aria-label="'+esc(name)+' löschen">'+TRASH+'</button>';
+const trash=()=>(Array.isArray(S.cfg.trash)?S.cfg.trash:[]).filter(x=>x&&typeof x.id==='string');
+/* Papierkorb plus Läufe, die schon früher gelöscht wurden */
+function trashList(){const l=trash().filter(x=>!(x.t&&tpl(x.id)));return l.concat(runDefs().filter(d=>d.del&&!l.some(x=>x.id===d.id)).map(d=>({id:d.id,name:d.name,color:RUNC})))}
+async function actDel(id){
+ const t=tpl(id),r=t?null:runDef(id);if(ACT_FIX.includes(id)||(!t&&!r&&!ACT_DEF[id]))return;
+ const name=nameOf(id);
+ if(!await ask('„'+name+'“ löschen? Das verschwindet auch aus deinem Wochenplan. Gespeicherte Einträge bleiben, und du kannst es im Plan unter „Gelöscht“ zurückholen.','Löschen',true))return;
+ const c=S.cfg,old=clone(c),x={id,name,color:colorOf(id),at:[]};
+ for(const [m] of MODES)for(let i=0;i<7;i++){const a=c.sched[m]['d'+i]||[];for(const it of a)if(it.t===id)x.at.push([m,i,!!it.light]);c.sched[m]['d'+i]=a.filter(it=>it.t!==id)}
+ c.extra=extras().filter(e=>e.t!==id);c.moves=moves().filter(e=>e.t!==id);
+ if(t){x.t=clone(t);c.templates=c.templates.filter(y=>y.id!==id);const g=goalList().find(g=>goalTid(g.key)===id);if(g){x.g=clone(g);c.goals=goalList().filter(y=>y!==g)}}
+ else if(r){const own=Array.isArray(c.runs)?c.runs:[];if(own.some(d=>d.id===id))c.runs=own.map(d=>d.id===id?Object.assign({},d,{del:1}):d);else{x.std=1;c.runs=own.concat(normRuns([Object.assign({},r,{del:1})]))}}
+ else c.act=Object.assign({},c.act,{[id]:Object.assign({},(c.act||{})[id],{del:1})});
+ c.trash=trash().filter(y=>y.id!==id).concat([x]);
+ if(!saveCfg()){S.cfg=old;return}
+ closeSheet();render(true);toast('„'+name+'“ gelöscht');
+}
+function actBack(id){
+ const x=trashList().find(y=>y.id===id);if(!x)return;const c=S.cfg,old=clone(c);
+ if(x.t){if(!tpl(id))c.templates.push(clone(x.t));if(x.g&&!goalList().some(g=>g.key===x.g.key))c.goals=goalList().concat([clone(x.g)])}
+ else if(runDef(id))c.runs=x.std?(c.runs||[]).filter(d=>d.id!==id):(c.runs||[]).map(d=>{if(d.id!==id)return d;const o=Object.assign({},d);delete o.del;return o});
+ else if(c.act&&c.act[id]){delete c.act[id].del;if(!Object.keys(c.act[id]).length)delete c.act[id]}
+ for(const [m,i,l] of Array.isArray(x.at)?x.at:[]){const a=(c.sched[m]||{})['d'+i];if(Array.isArray(a)&&!a.some(it=>it.t===id))a.push(l?{t:id,light:true}:{t:id})}
+ c.trash=trash().filter(y=>y.id!==id);
+ if(!saveCfg()){S.cfg=old;return}
+ render(true);toast('„'+x.name+'“ ist wieder da');
+}
 const PAIN_AREAS=['Knie','Sprunggelenk','Ferse/Achilles','Leiste','Oberschenkel','Rücken','Schulter','Ellbogen','Hand/Finger','Sonstiges'];
 function painTip(a,l){
  let t=/Knie|Ferse|Sprung/.test(a)?'Sprünge und Landungen reduzieren.':a==='Schulter'?'Schulterdrücken und Überkopf weglassen, weniger werfen.':a==='Leiste'?'Copenhagen Plank vorsichtig, keine harten Richtungswechsel.':a==='Rücken'?'Schwere Kniebeugen und Kreuzheben weglassen.':'Belastung an dieser Stelle reduzieren.';
@@ -2043,7 +2081,7 @@ function runEdit(id,keep){
  h+=d.dist?'<label class="f"><span>Strecke pro Wiederholung (Meter)</span><input id="reM" inputmode="numeric" value="'+esc(d.wm||400)+'"></label>':tIn('reB','Belastung',d.ws||60);
  h+=tIn('reP','Pause',d.rs)+tIn('reQ','Pause zwischen Serien',d.sr);
  h+='<label class="f"><span>Intensität</span><select id="reZ">'+[1,2,3,4,5,6].map(z=>'<option value="'+z+'"'+(z===d.z?' selected':'')+'>'+RZ[z]+'</option>').join('')+'</select></label>';
- h+='<button class="btn full pri mt" data-a="re-save">Speichern</button>'+(b&&own?'<button class="btn full sm" data-a="re-reset">Auf Original zurücksetzen</button>':'')+(!b&&!d._new?'<button class="btn full danger sm" data-a="re-del">Lauf löschen</button>':'');
+ h+='<button class="btn full pri mt" data-a="re-save">Speichern</button>'+(b&&own?'<button class="btn full sm" data-a="re-reset">Auf Original zurücksetzen</button>':'')+(!d._new?'<button class="btn full danger sm" data-a="re-del">Lauf löschen</button>':'');
  openSheet(h+'<button class="btn full" data-a="sheet-close">Abbrechen</button>');
 }
 function reRead(){
@@ -2627,15 +2665,17 @@ function vPlan(){
  h+=spPlanCard();
  h+='<h2 class="mt">Einheiten</h2>';
  for(const t of S.cfg.templates){
-  h+='<div class="card"><div class="tcard" style="border-color:'+esc(t.color)+'"><div class="row"><h3 class="grow">'+esc(t.name)+'</h3><span class="sub">'+esc(t.dur||'')+'</span></div><div class="sub">'+(t.ex.length?t.ex.map(e=>esc(e.name)+' '+esc(tgt(e))).join(' · '):'Keine Übungen')+'</div><div class="g2"><button class="btn sm" data-a="ed-open" data-t="'+esc(t.id)+'">Bearbeiten</button><button class="btn pri sm" data-a="start" data-t="'+esc(t.id)+'" data-l="0">Starten</button></div></div></div>';
+  h+='<div class="card"><div class="tcard" style="border-color:'+esc(t.color)+'"><div class="row"><h3 class="grow">'+esc(t.name)+'</h3><span class="sub">'+esc(t.dur||'')+'</span>'+delBtn(t.id,t.name)+'</div><div class="sub">'+(t.ex.length?t.ex.map(e=>esc(e.name)+' '+esc(tgt(e))).join(' · '):'Keine Übungen')+'</div><div class="g2"><button class="btn sm" data-a="ed-open" data-t="'+esc(t.id)+'">Bearbeiten</button><button class="btn pri sm" data-a="start" data-t="'+esc(t.id)+'" data-l="0">Starten</button></div></div></div>';
  }
- for(const [k,a] of Object.entries(ACT))if(!a.run)h+='<div class="card"><div class="tcard" style="border-color:'+esc(a.color)+'"><div class="row"><h3 class="grow">'+esc(a.name)+'</h3><span class="sub">ca. '+a.min+' Min</span></div><div class="sub" style="white-space:pre-line">'+(a.info?esc(a.info):'Noch kein Inhalt eingetragen.')+'</div><div class="g2"><button class="btn sm" data-a="act-ed" data-t="'+k+'">Bearbeiten</button><button class="btn pri sm" data-a="act" data-t="'+k+'">Eintragen</button></div></div></div>';
- h+='<div class="card"><div class="tcard" style="border-color:'+RUNC+'"><h3>Laufen</h3><div class="sub">'+runDefs().filter(d=>!d.del).map(d=>esc(d.name)).join(' · ')+'</div><a class="btn sm full" href="#laufen" style="text-decoration:none;color:inherit">Läufe ansehen und einplanen</a></div></div>';
+ for(const [k,a] of Object.entries(ACT))if(!a.run&&!a.hid)h+='<div class="card"><div class="tcard" style="border-color:'+esc(a.color)+'"><div class="row"><h3 class="grow">'+esc(a.name)+'</h3><span class="sub">ca. '+a.min+' Min</span>'+(ACT_FIX.includes(k)?'':delBtn(k,a.name))+'</div><div class="sub" style="white-space:pre-line">'+(a.info?esc(a.info):'Noch kein Inhalt eingetragen.')+'</div><div class="g2"><button class="btn sm" data-a="act-ed" data-t="'+k+'">Bearbeiten</button><button class="btn pri sm" data-a="act" data-t="'+k+'">Eintragen</button></div></div></div>';
+ h+='<div class="card"><div class="tcard" style="border-color:'+RUNC+'"><h3>Laufen</h3><div class="sub">'+runDefs().filter(d=>!d.del).map(d=>esc(d.name)).join(' · ')+'</div><a class="btn sm full" href="#laufen" style="text-decoration:none;color:inherit">Läufe ansehen und einplanen</a>'+(runDefs().some(d=>!d.del)?'<details class="mt"'+(S.rdel?' open':'')+' data-rdel><summary>Einzelne Läufe löschen '+IC.down+'</summary>'+runDefs().filter(d=>!d.del).map(d=>'<div class="item"><div class="grow"><div class="nm">'+esc(d.name)+'</div></div>'+delBtn(d.id,d.name)+'</div>').join('')+'</details>':'')+'</div></div>';
  h+='<button class="btn full" data-a="ed-open" data-t="">+ Neue Einheit</button>';
+ {const g=trashList();if(g.length)h+='<div class="card mt"><h2>Gelöscht</h2><p class="sub">Zurückgeholtes steht wieder an den alten Tagen im Wochenplan.</p>'+g.map(x=>'<div class="item"><i class="bar" style="background:'+esc(x.color||'#94a3b8')+'"></i><div class="grow"><div class="nm">'+esc(x.name)+'</div></div><button class="btn sm" data-a="act-back" data-t="'+esc(x.id)+'">Zurückholen</button></div>').join('')+'</div>'}
  const st=S.cfg.settings;
  h+='<div class="card mt"><h2>Einstellungen</h2><div class="g2"><label class="f" style="margin:0"><span>Wochenziel (Einträge)</span><input inputmode="numeric" data-in="set" data-f="weekGoal" value="'+esc(st.weekGoal)+'"></label><label class="f" style="margin:0"><span>Steigerung (kg)</span><input inputmode="decimal" data-in="set" data-f="step" value="'+esc(fmtIn(st.step))+'"></label></div><label class="cb mt"><input type="checkbox" data-in="set" data-f="sound" '+(st.sound?'checked':'')+'> Ton, wenn die Pause vorbei ist</label><p class="sub">Ein Eintrag ist jedes Workout, Mannschaftstraining oder Spiel. Wochen mit mindestens so vielen Einträgen zählen für den Wochen-Streak.</p></div>';
  const la=LS.get('tt-lockafter',5),lb=LS.get('tt-lastbackup',0);
- h+='<div class="card"><h2>Sicherheit</h2><p class="sub">Die App ist mit deiner PIN gesperrt.</p><label class="f"><span>Automatisch sperren, wenn die App so lange im Hintergrund war</span><select data-in="lockafter">'+[[0,'Sofort'],[1,'1 Minute'],[5,'5 Minuten'],[15,'15 Minuten'],[60,'1 Stunde']].map(([v,l])=>'<option value="'+v+'"'+(v===la?' selected':'')+'>'+l+'</option>').join('')+'</select></label><div class="g2 mt"><button class="btn sm" data-a="pin-change">PIN ändern</button><button class="btn sm" data-a="lock-now">Jetzt sperren</button></div></div>';
+ const po=pinOff();
+ h+='<div class="card"><h2>Sicherheit</h2><button class="li" data-a="pin-sw" role="switch" aria-checked="'+!po+'"><div class="grow"><b>PIN beim Öffnen</b><span class="sub">'+(po?'Aus. Jeder mit deinem entsperrten iPhone kommt in die App.':'An. Nur mit deiner PIN kommst du in die App.')+'</span></div><i class="swt'+(po?'':' on')+'"></i></button>'+(po?'':'<label class="f"><span>Automatisch sperren, wenn die App so lange im Hintergrund war</span><select data-in="lockafter">'+[[0,'Sofort'],[1,'1 Minute'],[5,'5 Minuten'],[15,'15 Minuten'],[60,'1 Stunde']].map(([v,l])=>'<option value="'+v+'"'+(v===la?' selected':'')+'>'+l+'</option>').join('')+'</select></label><div class="g2 mt"><button class="btn sm" data-a="pin-change">PIN ändern</button><button class="btn sm" data-a="lock-now">Jetzt sperren</button></div>')+'</div>';
  h+='<div class="card"><h2>Daten & Backup</h2><p class="sub">Deine Daten liegen nur auf diesem Gerät. Kein Server und keine andere Person sieht sie. Wenn du die App vom Home-Bildschirm löschst oder das Handy verlierst, sind sie weg. Sichere sie deshalb regelmäßig, am besten in iCloud Drive.</p><p class="mt"><b>Letztes Backup:</b> '+(lb?fmtDate(dkey(new Date(lb))):'noch keins')+'</p><button class="btn full pri" data-a="bk-share">Backup speichern</button><div class="g2 mt"><button class="btn sm" data-a="bk-file">Backup-Datei laden</button><button class="btn sm" data-a="bk-in">Backup-Text einfügen</button></div><button class="btn full sm" data-a="bk-out">Backup als Text kopieren</button><button class="btn full danger" data-a="plan-reset">Plan auf Original zurücksetzen</button></div>';
  return h;
 }
@@ -2886,7 +2926,7 @@ function addDaySheet(k){
  if(tpl('ges'))h+='<button class="li" data-a="start" data-t="ges" data-l="1" data-d="'+k+'"><i class="bar" style="background:'+esc(colorOf('ges'))+';height:32px"></i><div class="grow"><b>'+esc(nameOf('ges'))+' (leicht)</b><span class="sub">Nach einem Spiel am Vortag</span></div></button>';
  h+='<button class="li" data-a="start" data-t="free" data-d="'+k+'"><i class="bar" style="background:#94a3b8;height:32px"></i><div class="grow"><b>Freies Workout</b><span class="sub">Übungen selbst wählen</span></div></button>';
  h+=runRow(k,'log');
- for(const [t,a] of Object.entries(ACT))if(!a.run)h+='<button class="li" data-a="act" data-t="'+t+'" data-d="'+k+'"><i class="bar" style="background:'+a.color+';height:32px"></i><div class="grow"><b>'+a.name+'</b></div></button>';
+ for(const [t,a] of Object.entries(ACT))if(!a.run&&!a.hid)h+='<button class="li" data-a="act" data-t="'+t+'" data-d="'+k+'"><i class="bar" style="background:'+a.color+';height:32px"></i><div class="grow"><b>'+a.name+'</b></div></button>';
  openSheet(h+'</div>');
 }
 function exNames(){const s=new Set();for(const t of S.cfg.templates)for(const e of t.ex)s.add(e.name);for(const w of workouts())for(const e of w.exercises||[])s.add(e.name);return [...s].sort((a,b)=>a.localeCompare(b,'de'))}
@@ -2947,7 +2987,7 @@ const A={
  're-dist':b=>{reRead();RE.dist=b.dataset.v==='1';runEdit(null,true)},
  're-save':()=>reSave(),
  're-reset':()=>{const id=RE.id;S.cfg.runs=(S.cfg.runs||[]).filter(r=>r.id!==id);if(saveCfg()){render(true);runOpen(id);toast('Original wiederhergestellt')}},
- 're-del':async()=>{const id=RE.id;if(!await ask('„'+nameOf(id)+'“ löschen? Der Lauf verschwindet aus dem Plan. Gespeicherte Läufe bleiben.','Löschen',true))return;for(const m of Object.keys(S.cfg.sched))for(let i=0;i<7;i++)S.cfg.sched[m]['d'+i]=(S.cfg.sched[m]['d'+i]||[]).filter(it=>it.t!==id);S.cfg.extra=extras().filter(x=>x.t!==id);S.cfg.moves=moves().filter(x=>x.t!==id);S.cfg.runs=(S.cfg.runs||[]).map(r=>r.id===id?Object.assign({},r,{del:1}):r);if(saveCfg()){closeSheet();render(true);toast('Lauf gelöscht')}},
+ 're-del':()=>actDel(RE.id),
  'rl-rpe':b=>{const v=+b.dataset.v;RL.rpe=RL.rpe===v?null:v;b.parentElement.querySelectorAll('button').forEach(x=>{const on=+x.dataset.v===RL.rpe;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)})},
  'rl-save':()=>rlSave(),
  'rt-open':()=>rtOpen(),
@@ -3140,14 +3180,8 @@ const A={
   if(i>=0)S.cfg.templates[i]=t;else S.cfg.templates.push(t);
   if(saveCfg()){closeSheet();render(true);toast('Einheit gespeichert')}else S.cfg.templates=before;
  },
- 'ed-del':async()=>{
-  if(!await ask('Einheit „'+(ED.name||'')+'“ löschen? Sie wird auch aus dem Wochenplan entfernt. Gespeicherte Workouts bleiben erhalten.','Löschen',true))return;
-  if(!S.cfgReady){toast('Plan wird noch geladen – bitte kurz warten');return}
-  S.cfg.templates=S.cfg.templates.filter(x=>x.id!==ED.id);
-  for(const m of Object.keys(S.cfg.sched))for(let i=0;i<7;i++)S.cfg.sched[m]['d'+i]=(S.cfg.sched[m]['d'+i]||[]).filter(it=>it.t!==ED.id);
-  saveCfg();closeSheet();render(true);
- },
- 'plan-reset':async()=>{if(!await ask('Wochenplan und alle Einheiten auf den Original-Trainingsplan zurücksetzen? Deine eigenen Änderungen am Plan gehen verloren, gespeicherte Workouts bleiben.','Zurücksetzen',true))return;if(!S.cfgReady){toast('Plan wird noch geladen');return}S.cfg.templates=clone(DEF.templates);S.cfg.sched=clone(DEF.sched);saveCfg();render(true);toast('Plan zurückgesetzt')},
+ 'ed-del':()=>actDel(ED.id),
+ 'plan-reset':async()=>{if(!await ask('Wochenplan und alle Einheiten auf den Original-Trainingsplan zurücksetzen? Deine eigenen Änderungen am Plan gehen verloren, gespeicherte Workouts bleiben.','Zurücksetzen',true))return;if(!S.cfgReady){toast('Plan wird noch geladen');return}S.cfg.templates=clone(DEF.templates);S.cfg.sched=clone(DEF.sched);S.cfg.trash=trash().filter(x=>!tpl(x.id));for(const [m] of MODES)for(let i=0;i<7;i++)S.cfg.sched[m]['d'+i]=S.cfg.sched[m]['d'+i].filter(it=>!(ACT[it.t]&&ACT[it.t].hid));saveCfg();render(true);toast('Plan zurückgesetzt')},
  'bk-out':()=>{
   openSheet('<h2>Backup als Text</h2><p class="sub">'+workouts().length+' Einträge. Kopiere den Text und bewahre ihn z. B. in der Notizen-App auf.</p><textarea id="bkTxt" readonly style="min-height:160px;font-size:12px">'+esc(backupJson())+'</textarea><button class="btn full pri" data-a="bk-copy">Kopieren</button>');
  },
@@ -3164,6 +3198,12 @@ const A={
  'bk-in':()=>openSheet('<h2>Backup einspielen</h2><p class="sub">Füge den Backup-Text ein. Einträge mit gleicher ID werden überschrieben, alles andere bleibt.</p><textarea id="bkIn" style="min-height:160px;font-size:12px" placeholder="{&quot;app&quot;:&quot;training-tracker&quot;, …}"></textarea><button class="btn full pri" data-a="bk-apply">Einspielen</button>'),
  'bk-apply':()=>applyBackup($('#bkIn').value),
  'pin-change':async()=>{const ok=await pinGate('old');if(ok)render(true)},
+ 'pin-sw':async()=>{
+  if(pinOff()){if(await pinGate('setup1')){LS.del('tt-pinoff');toast('PIN ist an')}render(true);return}
+  if(!await ask('PIN ausschalten? Dann kann jeder, der dein entsperrtes iPhone hat, deine Daten und dein Tagebuch sehen.','Ausschalten',true))return;
+  const p=pinGate('old');L.off=true;if(await p){LS.set('tt-pinoff',true);toast('PIN ist aus')}render(true)},
+ 'act-del':b=>actDel(b.dataset.t),
+ 'act-back':b=>actBack(b.dataset.t),
  'lock-now':()=>{if(LS.get(PK,null))pinGate('unlock')},
  'hint-off':()=>{LS.set('tt-hint-a2hs',true);render(true)}
 };
@@ -3240,13 +3280,14 @@ function lsOk(){try{localStorage.setItem('tt-test','1');localStorage.removeItem(
 
 /* ---------- PIN-Sperre ---------- */
 const PK='tt-pin';
+const pinOff=()=>!!LS.get(PK,null)&&LS.get('tt-pinoff',false)===true;
 async function hashPin(pin,salt){
  const data=new TextEncoder().encode(salt+':'+pin);
  if(window.crypto&&crypto.subtle){const b=await crypto.subtle.digest('SHA-256',data);return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
  let h=2166136261;for(const c of data){h^=c;h=Math.imul(h,16777619)>>>0}return 'f'+h.toString(16);
 }
 const L={mode:'unlock',buf:'',first:'',msg:'',resolve:null,timer:null,busy:false};
-function pinGate(mode){return new Promise(res=>{L.resolve=res;L.buf='';L.first='';L.msg='';L.mode=mode||(LS.get(PK,null)?'unlock':'setup1');drawLock();$('#lock').hidden=false})}
+function pinGate(mode){return new Promise(res=>{L.resolve=res;L.buf='';L.first='';L.msg='';L.off=false;L.mode=mode||(LS.get(PK,null)?'unlock':'setup1');drawLock();$('#lock').hidden=false})}
 function drawLock(shake){
  const T={unlock:'PIN eingeben',setup1:'Neue PIN festlegen',setup2:'PIN wiederholen',old:'Aktuelle PIN eingeben'};
  const until=LS.get('tt-pinuntil',0),wait=until>Date.now()?Math.ceil((until-Date.now())/1000):0;
@@ -3268,7 +3309,7 @@ async function submitPin(){
  }
  const rec=LS.get(PK,null);if(!rec){lockDone(true);return}
  L.busy=true;const ok=await hashPin(p,rec.salt)===rec.hash;L.busy=false;
- if(ok){LS.set('tt-pinfails',0);if(L.mode==='old'){L.mode='setup1';L.buf='';L.msg='';drawLock();return}lockDone(true);return}
+ if(ok){LS.set('tt-pinfails',0);if(L.mode==='old'&&!L.off){L.mode='setup1';L.buf='';L.msg='';drawLock();return}lockDone(true);return}
  const fails=(LS.get('tt-pinfails',0)||0)+1;LS.set('tt-pinfails',fails);L.buf='';
  if(fails>=5)LS.set('tt-pinuntil',Date.now()+30000*Math.pow(2,Math.min(5,fails-5)));
  L.msg='Falsche PIN.';drawLock(true);
@@ -3294,7 +3335,7 @@ document.addEventListener('keydown',e=>{if($('#lock').hidden||!$('#dlg').hidden)
 let hiddenAt=0;
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){hiddenAt=Date.now();return}
- if(!S.booted||!hiddenAt||!$('#lock').hidden||!LS.get(PK,null))return;
+ if(!S.booted||!hiddenAt||!$('#lock').hidden||!LS.get(PK,null)||pinOff())return;
  const after=LS.get('tt-lockafter',5);if(Date.now()-hiddenAt>=after*60000)pinGate('unlock');
 });
 
@@ -3304,7 +3345,7 @@ async function boot(){
  if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname)))navigator.serviceWorker.register('sw.js').catch(()=>{});
  if(!lsOk()){lockScreen('Speichern nicht möglich','Dieser Browser erlaubt keine Speicherung (privater Modus?). Öffne die App normal über das Icon auf dem Home-Bildschirm.');return}
  $('#view').innerHTML='';
- await pinGate();
+ if(!pinOff())await pinGate();
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
  S.uid='me';S.db=localDb();S.outbox=LS.get(obKey(),{})||{};
  {const r=LS.get(RTK,null);if(r&&Array.isArray(r.steps)&&r.steps.length&&Array.isArray(r.splits)&&r.t0)RT=r}
